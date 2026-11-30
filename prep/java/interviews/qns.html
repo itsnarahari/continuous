@@ -222,6 +222,758 @@
         onkeyup="searchQuestions()" />
     </div>
     <div class="accordion" id="accordionSeniorJava">
+      <div class="accordion-item" data-category="devops">
+        <h2 class="accordion-header" id="vulnerabilityTestingToolsTop"><button class="accordion-button collapsed text-info" data-bs-toggle="collapse" data-bs-target="#vulnerabilityTestingToolsTopBody">What tools do we use for Vulnerability Testing?</button></h2>
+        <div id="vulnerabilityTestingToolsTopBody" class="accordion-collapse collapse" data-bs-parent="#accordionSeniorJava"><div class="accordion-body bg-dark text-light">
+          <p>The tool depends on what is being tested: source code, dependencies, running APIs, container images, or infrastructure.</p>
+          <h5 class="text-warning">Common tools</h5>
+          <ul><li><strong>SonarQube:</strong> SAST-style code quality and security rules for Java and Spring code.</li><li><strong>Checkmarx:</strong> enterprise static application security testing.</li><li><strong>Snyk:</strong> software composition analysis for Maven dependencies and container or code security.</li><li><strong>OWASP Dependency-Check:</strong> identifies known CVEs in project dependencies.</li><li><strong>OWASP ZAP:</strong> DAST scanning of running web applications and APIs.</li><li><strong>Burp Suite:</strong> interactive web and API security testing.</li><li><strong>Trivy:</strong> scans Docker images, filesystems, Kubernetes manifests and infrastructure configuration.</li><li><strong>Nessus:</strong> infrastructure and host vulnerability scanning.</li></ul>
+          <h5 class="text-warning">Jenkins CI/CD flow</h5>
+          <ol><li>Run unit tests, static analysis and SonarQube quality gates.</li><li>Scan Maven dependencies with Snyk or OWASP Dependency-Check.</li><li>Build the Docker image and scan it with Trivy.</li><li>Deploy to a test environment and run OWASP ZAP or Burp-based API tests.</li><li>Block promotion for critical findings according to the team's security policy, and track accepted risks with an owner and due date.</li></ol>
+          <h5 class="text-warning">Interview-ready answer</h5>
+          <blockquote class="border-start border-info border-3 ps-3">For a Java Spring Boot project, I would use SonarQube or Checkmarx for source scanning, Snyk or OWASP Dependency-Check for dependency CVEs, OWASP ZAP or Burp Suite for running API testing, and Trivy for container and Kubernetes scanning. I would integrate them into Jenkins with quality gates so critical vulnerabilities do not reach production.</blockquote>
+        </div></div>
+      </div>
+      <div class="accordion-item" data-category="java">
+        <h2 class="accordion-header" id="hashMapFollowUpsTop"><button class="accordion-button collapsed text-info" data-bs-toggle="collapse" data-bs-target="#hashMapFollowUpsTopBody">HashMap follow-up questions: hashing, resizing, collisions and null values</button></h2>
+        <div id="hashMapFollowUpsTopBody" class="accordion-collapse collapse" data-bs-parent="#accordionSeniorJava"><div class="accordion-body bg-dark text-light">
+          <h5 class="text-warning">1. Why do we use hashCode() and equals() together?</h5>
+          <p><code>hashCode()</code> selects the bucket efficiently, while <code>equals()</code> confirms that two keys are logically equal. The contract is: if two objects are equal, they must return the same hash code. Unequal objects may collide and then <code>equals()</code> distinguishes them. Mutable fields used by either method are dangerous because changing them after insertion can make an entry unreachable.</p>
+          <h5 class="text-warning">2. Why is the default load factor 0.75?</h5>
+          <p>The load factor balances memory and collision cost. A lower value uses more buckets and reduces collisions but consumes more memory. A higher value saves memory but creates longer chains and slower lookups. <code>0.75</code> is a practical general-purpose compromise, not a guarantee for every workload.</p>
+          <h5 class="text-warning">3. What happens internally during resizing?</h5>
+          <p>When <code>size &gt; capacity * loadFactor</code>, HashMap allocates a larger bucket array, normally twice the old capacity, and redistributes every existing node using the new capacity. The bucket index can change, so the entries must be rehashed or transferred. This is an O(n) operation and can temporarily use additional memory. Pre-sizing a map when the expected size is known reduces repeated resizing.</p>
+          <h5 class="text-warning">4. Why is capacity generally a power of two?</h5>
+          <p>With a power-of-two capacity, the index can be calculated efficiently as <code>(capacity - 1) &amp; hash</code> instead of a modulo operation. Doubling the capacity also makes resizing predictable: entries generally stay in the old index or move by the old capacity. Java still mixes high hash bits so that keys with information in higher bits distribute better across the low-bit mask.</p>
+          <h5 class="text-warning">5. How does Java 8 handle collisions using Red-Black Trees?</h5>
+          <p>When a bucket becomes heavily populated, Java 8 can convert its linked list into a balanced Red-Black Tree, improving lookup in that bucket from O(n) to approximately O(log n). Treeification is subject to thresholds and table capacity; Java may resize instead when the table is still small. If the bucket shrinks sufficiently, it can be converted back to a list. Good hash functions and reasonable capacity are still important.</p>
+          <h5 class="text-warning">6. Is this implementation thread-safe?</h5>
+          <p>No. Concurrent <code>put</code>, <code>remove</code> or resize operations can lose updates or corrupt the structure. For concurrent access, use <code>ConcurrentHashMap</code>, external synchronization, or a design with explicit ownership and immutable snapshots. <code>ConcurrentHashMap</code> also does not allow null keys or values because null is used to represent absence in its concurrent APIs.</p>
+          <h5 class="text-warning">7. How would you implement containsKey()?</h5>
+          <pre><code class="language-java">public boolean containsKey(K key) {
+    Node&lt;K, V&gt; current = buckets[getIndex(key)];
+
+    while (current != null) {
+        if (Objects.equals(current.key, key)) {
+            return true;
+        }
+        current = current.next;
+    }
+    return false;
+}</code></pre>
+          <p>It must check key presence directly rather than calling <code>get</code>, because a present key may legitimately map to <code>null</code>.</p>
+          <h5 class="text-warning">8. How do you distinguish a missing key from a key mapped to null?</h5>
+          <p>Use <code>containsKey</code> separately from <code>get</code>:</p>
+          <pre><code class="language-java">if (map.containsKey(key)) {
+    // The key exists; map.get(key) may still be null.
+} else {
+    // The key is absent.
+}</code></pre>
+          <p>Another API option is returning an <code>Optional</code> or a result object, but that is a design choice and should not hide a legitimate stored null. The built-in <code>HashMap</code> permits one null key and multiple null values.</p>
+          <blockquote class="border-start border-info border-3 ps-3">HashMap uses hashCode for fast bucket selection and equals for exact key identity. Its load factor controls the memory-versus-collision trade-off; resizing redistributes entries, and Java 8 treeifies heavily collided buckets. A regular HashMap is not thread-safe, and containsKey is required to distinguish absence from a stored null.</blockquote>
+        </div></div>
+      </div>
+      <div class="accordion-item" data-category="java">
+        <h2 class="accordion-header" id="customHashMapTop"><button class="accordion-button collapsed text-info" data-bs-toggle="collapse" data-bs-target="#customHashMapTopBody">Implement a custom HashMap</button></h2>
+        <div id="customHashMapTopBody" class="accordion-collapse collapse" data-bs-parent="#accordionSeniorJava"><div class="accordion-body bg-dark text-light">
+          <p>This implementation supports <code>put</code>, <code>get</code>, <code>remove</code>, separate chaining for collisions, resizing at a 0.75 load factor, and null keys and values.</p>
+          <pre><code class="language-java">import java.util.Objects;
+
+public class CustomHashMap&lt;K, V&gt; {
+    private static final int DEFAULT_CAPACITY = 16;
+    private static final float LOAD_FACTOR = 0.75f;
+
+    private Node&lt;K, V&gt;[] buckets;
+    private int size;
+
+    static class Node&lt;K, V&gt; {
+        K key;
+        V value;
+        Node&lt;K, V&gt; next;
+
+        Node(K key, V value) {
+            this.key = key;
+            this.value = value;
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    public CustomHashMap() {
+        buckets = (Node&lt;K, V&gt;[]) new Node[DEFAULT_CAPACITY];
+    }
+
+    private int getIndex(K key) {
+        int hash = key == null ? 0 : key.hashCode();
+        hash ^= hash &gt;&gt;&gt; 16;
+        return (buckets.length - 1) &amp; hash;
+    }
+
+    public void put(K key, V value) {
+        int index = getIndex(key);
+        Node&lt;K, V&gt; current = buckets[index];
+
+        while (current != null) {
+            if (Objects.equals(current.key, key)) {
+                current.value = value;
+                return;
+            }
+            current = current.next;
+        }
+
+        Node&lt;K, V&gt; node = new Node&lt;&gt;(key, value);
+        node.next = buckets[index];
+        buckets[index] = node;
+        size++;
+
+        if (size &gt; buckets.length * LOAD_FACTOR) {
+            resize();
+        }
+    }
+
+    public V get(K key) {
+        Node&lt;K, V&gt; current = buckets[getIndex(key)];
+
+        while (current != null) {
+            if (Objects.equals(current.key, key)) {
+                return current.value;
+            }
+            current = current.next;
+        }
+        return null;
+    }
+
+    public V remove(K key) {
+        int index = getIndex(key);
+        Node&lt;K, V&gt; current = buckets[index];
+        Node&lt;K, V&gt; previous = null;
+
+        while (current != null) {
+            if (Objects.equals(current.key, key)) {
+                if (previous == null) {
+                    buckets[index] = current.next;
+                } else {
+                    previous.next = current.next;
+                }
+                size--;
+                return current.value;
+            }
+            previous = current;
+            current = current.next;
+        }
+        return null;
+    }
+
+    @SuppressWarnings("unchecked")
+    private void resize() {
+        Node&lt;K, V&gt;[] oldBuckets = buckets;
+        buckets = (Node&lt;K, V&gt;[]) new Node[oldBuckets.length * 2];
+
+        for (Node&lt;K, V&gt; head : oldBuckets) {
+            Node&lt;K, V&gt; current = head;
+            while (current != null) {
+                Node&lt;K, V&gt; next = current.next;
+                int newIndex = getIndex(current.key);
+                current.next = buckets[newIndex];
+                buckets[newIndex] = current;
+                current = next;
+            }
+        }
+    }
+
+    public int size() {
+        return size;
+    }
+
+    public boolean isEmpty() {
+        return size == 0;
+    }
+}</code></pre>
+          <h5 class="text-warning">Example</h5>
+          <pre><code class="language-java">CustomHashMap&lt;Integer, String&gt; map = new CustomHashMap&lt;&gt;();
+
+map.put(1, "Java");
+map.put(2, "Spring Boot");
+map.put(3, "Kafka");
+
+System.out.println(map.get(1)); // Java
+map.put(1, "Java 21");          // Updates existing key
+map.remove(2);
+System.out.println(map.get(2)); // null
+System.out.println(map.size()); // 2</code></pre>
+          <h5 class="text-warning">Collision handling</h5>
+          <p>Keys such as <code>1</code> and <code>17</code> can map to the same bucket when the capacity is 16. Separate chaining stores both nodes in a linked list in that bucket, and <code>equals()</code> identifies the requested key during lookup.</p>
+          <h5 class="text-warning">Complexity and limitations</h5>
+          <ul><li><code>put</code>, <code>get</code> and <code>remove</code> are O(1) on average and O(n) in the worst case.</li><li><code>resize</code> takes O(n) time and redistributes every entry.</li><li>This version does not implement Java 8's red-black tree conversion for heavily populated buckets.</li><li>This implementation is not thread-safe; concurrent use requires external synchronization or a concurrent design.</li></ul>
+          <blockquote class="border-start border-info border-3 ps-3">I would implement a bucket array with separate chaining, compare keys using <code>Objects.equals</code>, resize when the load factor threshold is exceeded, and rehash every entry into the new bucket array. In production I would use Java's tested <code>HashMap</code> unless the exercise specifically requires a custom implementation.</blockquote>
+        </div></div>
+      </div>
+      <div class="accordion-item" data-category="spring-boot">
+        <h2 class="accordion-header" id="featureSlowMondayTop"><button class="accordion-button collapsed text-info" data-bs-toggle="collapse" data-bs-target="#featureSlowMondayTopBody">Feature deployed Friday evening. Monday morning everything is slow. Nobody touched the code. What happened?</button></h2>
+        <div id="featureSlowMondayTopBody" class="accordion-collapse collapse" data-bs-parent="#accordionSeniorJava"><div class="accordion-body bg-dark text-light">
+          <p>I would treat this as a correlation, not proof that the feature alone is responsible. Weekend traffic, scheduled jobs, cache expiry, data growth, batch backlog, database statistics, connection-pool exhaustion, a downstream dependency, or an infrastructure change can all create the symptom.</p>
+          <ol><li>Compare deploy time with latency, traffic, error, GC, CPU, database and dependency dashboards.</li><li>Use traces to identify whether time is spent in the application, database, lock waits, connection acquisition, Redis, or downstream calls.</li><li>Check weekend schedules, Monday traffic volume, cache hit rate, queue or Kafka lag, database execution plans and storage capacity.</li><li>Use feature flags or rollback to isolate the change safely. If performance recovers, profile the feature and compare its queries, allocations and external calls.</li><li>Fix the root cause, add an alert or capacity threshold, load-test the scenario, and document the incident.</li></ol>
+          <blockquote class="border-start border-info border-3 ps-3">I would correlate metrics across the deployment, workload and dependencies, isolate the feature with a flag or rollback, and verify the hypothesis with traces and load testing rather than assuming that no code change means no change in behavior.</blockquote>
+        </div></div>
+      </div>
+      <div class="accordion-item" data-category="spring-boot">
+        <h2 class="accordion-header" id="slowUnderLoadTop"><button class="accordion-button collapsed text-info" data-bs-toggle="collapse" data-bs-target="#slowUnderLoadTopBody">Response time is 20ms normally but 8 seconds under load, with no errors. Where do you start?</button></h2>
+        <div id="slowUnderLoadTopBody" class="accordion-collapse collapse" data-bs-parent="#accordionSeniorJava"><div class="accordion-body bg-dark text-light">
+          <p>No errors does not mean no bottleneck. I would start with distributed tracing and percentile latency, especially p95 and p99, then inspect waiting rather than only CPU.</p>
+          <ol><li>Check thread-pool queues, blocked threads, servlet or WebFlux concurrency, HikariCP acquisition time, HTTP connection pools and lock waits.</li><li>Check database latency, query plans, connection saturation, downstream response time, Redis latency and network metrics.</li><li>Compare throughput with queueing behavior; increased waiting can make latency grow even when each operation is individually fast.</li><li>Run a controlled load test and profile with JFR. Look for synchronized contention, GC pauses, rate limits and pool starvation.</li><li>Apply the specific fix: optimize SQL, size pools appropriately, add backpressure, cache safe reads, parallelize independent calls, or scale the actual bottleneck.</li></ol>
+          <p>I would not blindly add pods because more callers can overload the database or downstream service.</p>
+        </div></div>
+      </div>
+      <div class="accordion-item" data-category="spring-boot">
+        <h2 class="accordion-header" id="redisCacheDbLoadTop"><button class="accordion-button collapsed text-info" data-bs-toggle="collapse" data-bs-target="#redisCacheDbLoadTopBody">Redis cache is working, but database load is still at 100 percent. What is wrong?</button></h2>
+        <div id="redisCacheDbLoadTopBody" class="accordion-collapse collapse" data-bs-parent="#accordionSeniorJava"><div class="accordion-body bg-dark text-light">
+          <p>I would verify that requests actually hit Redis and that the cached data is useful. A configured cache can still have a low hit rate or create a database stampede.</p>
+          <ul><li>Measure hit/miss ratio, key names, TTL expiry rate, evictions, Redis latency and serialization errors.</li><li>Check whether cache keys differ because of formatting, tenant, query parameters or missing annotations, and whether writes evict the correct keys.</li><li>Look for mass expiry, cold starts and concurrent cache misses. Use jittered TTLs, request coalescing or a per-key lock for expensive reloads.</li><li>Check cache capacity, eviction policy, hot keys, network connectivity and whether some endpoints bypass the cache.</li><li>Review database traffic by query and endpoint. Fix N+1 queries, missing indexes and unbounded scans; do not use caching to hide incorrect query design.</li></ul>
+          <p>For correctness, update the database first and invalidate or refresh the cache after commit. Use TTL as a safety net, not the only consistency mechanism.</p>
+        </div></div>
+      </div>
+      <div class="accordion-item" data-category="microservices">
+        <h2 class="accordion-header" id="paymentDuplicateRequestTop"><button class="accordion-button collapsed text-info" data-bs-toggle="collapse" data-bs-target="#paymentDuplicateRequestTopBody">A payment API receives the same request twice after a network retry. How do you stop a double charge?</button></h2>
+        <div id="paymentDuplicateRequestTopBody" class="accordion-collapse collapse" data-bs-parent="#accordionSeniorJava"><div class="accordion-body bg-dark text-light">
+          <p>Use an idempotency key supplied by the client or generated for the business payment attempt. The key must identify the intended operation, not merely the HTTP request.</p>
+          <ol><li>Require <code>Idempotency-Key</code> and validate that the same key is not reused with different amount, account or currency.</li><li>Store the key with a unique constraint, request fingerprint, payment status and final response.</li><li>Atomically create the payment in <code>INITIATED</code> state. A duplicate request reads the existing record instead of starting a second charge.</li><li>Use the provider's idempotency facility when calling the bank, and reconcile ambiguous timeouts through a status query rather than blindly charging again.</li><li>Protect state transitions with optimistic locking or row locks, and return the original result or a clear <code>PENDING</code> response.</li></ol>
+          <p>Producer idempotence or a database check alone is not enough for a payment workflow spanning multiple systems.</p>
+        </div></div>
+      </div>
+      <div class="accordion-item" data-category="microservices">
+        <h2 class="accordion-header" id="retryCircuitBreakerTop"><button class="accordion-button collapsed text-info" data-bs-toggle="collapse" data-bs-target="#retryCircuitBreakerTopBody">Service A calls B. B is down. A keeps retrying and B never recovers. What pattern fixes this?</button></h2>
+        <div id="retryCircuitBreakerTopBody" class="accordion-collapse collapse" data-bs-parent="#accordionSeniorJava"><div class="accordion-body bg-dark text-light">
+          <p>Use a circuit breaker together with timeouts, bounded retries and a bulkhead. A retry alone can amplify an outage and consume all of A's threads and connections.</p>
+          <ul><li><strong>Timeout:</strong> stop waiting after a bounded duration.</li><li><strong>Retry:</strong> only transient, safe operations; use exponential backoff and jitter with a small limit.</li><li><strong>Circuit breaker:</strong> after a measured failure or slow-call threshold, open and fail fast. After a wait period, allow limited half-open probes.</li><li><strong>Bulkhead:</strong> limit concurrent calls to B so its failure cannot exhaust all resources.</li><li><strong>Fallback:</strong> return a truthful degraded response, queue non-critical work, or show <code>PENDING</code>; never claim a payment succeeded without confirmation.</li></ul>
+          <p>Monitor circuit state, rejected calls, latency, retry count and downstream health. Recovery should be gradual to avoid a thundering herd.</p>
+        </div></div>
+      </div>
+      <div class="accordion-item" data-category="database">
+        <h2 class="accordion-header" id="lostUpdateOptimisticLockTop"><button class="accordion-button collapsed text-info" data-bs-toggle="collapse" data-bs-target="#lostUpdateOptimisticLockTopBody">Two transactions update the same row at once and one silently overwrites the other. How do you prevent it?</button></h2>
+        <div id="lostUpdateOptimisticLockTopBody" class="accordion-collapse collapse" data-bs-parent="#accordionSeniorJava"><div class="accordion-body bg-dark text-light">
+          <p>This is a lost-update problem. Choose the concurrency policy explicitly.</p>
+          <p><strong>Optimistic locking:</strong> add a version column and update only when the version matches.</p>
+          <pre><code class="language-java">@Version
+private long version;</code></pre>
+          <p>JPA throws <code>OptimisticLockException</code> when another transaction has changed the row. Catch it, reload and retry only when the business operation is safe, or tell the user that the record changed.</p>
+          <p><strong>Pessimistic locking:</strong> use <code>SELECT ... FOR UPDATE</code> or <code>@Lock(PESSIMISTIC_WRITE)</code> when serialization is required and transactions are short. Also use atomic conditional SQL for counters or status transitions. Keep transactions small, set lock timeouts, and monitor deadlocks.</p>
+          <p>Do not rely only on synchronized Java methods because multiple pods and processes do not share the JVM lock.</p>
+        </div></div>
+      </div>
+      <div class="accordion-item" data-category="database">
+        <h2 class="accordion-header" id="jpaMillionRowsTop"><button class="accordion-button collapsed text-info" data-bs-toggle="collapse" data-bs-target="#jpaMillionRowsTopBody">A JPA query is fine at 100 rows but takes 45 seconds at 1 million. What is wrong?</button></h2>
+        <div id="jpaMillionRowsTopBody" class="accordion-collapse collapse" data-bs-parent="#accordionSeniorJava"><div class="accordion-body bg-dark text-light">
+          <p>The query may be doing a full scan, returning too much data, sorting in memory, creating an N+1 query pattern, or forcing Hibernate to materialize a million entities.</p>
+          <ol><li>Capture the generated SQL and run <code>EXPLAIN</code> or <code>EXPLAIN ANALYZE</code> in production-like data.</li><li>Check indexes for filter, join and sort columns and confirm the optimizer actually uses them.</li><li>Use pagination or keyset pagination, projections, streaming or chunk processing; select only required columns.</li><li>Inspect fetch joins and relationships for Cartesian products and N+1 selects. Batch related reads where appropriate.</li><li>Set a maximum page size and query timeout. Avoid calling <code>findAll()</code> for an unbounded table.</li><li>Measure database time separately from object mapping and serialization. Archive or partition data if the data lifecycle supports it.</li></ol>
+          <p>After changing the query, test with realistic cardinality and concurrent load, not only a small development database.</p>
+        </div></div>
+      </div>
+      <div class="accordion-item" data-category="database">
+        <h2 class="accordion-header" id="lazyInitializationProductionTop"><button class="accordion-button collapsed text-info" data-bs-toggle="collapse" data-bs-target="#lazyInitializationProductionTopBody">Why does LazyInitializationException happen in production but not in development?</button></h2>
+        <div id="lazyInitializationProductionTopBody" class="accordion-collapse collapse" data-bs-parent="#accordionSeniorJava"><div class="accordion-body bg-dark text-light">
+          <p>A lazy association is accessed after the Hibernate session or transaction has closed. Development may hide it because Open Session in View is enabled, data is accessed inside a transaction, or the test path loads the association earlier.</p>
+          <ul><li>Inspect transaction boundaries and the exact line that accesses the lazy field.</li><li>Prefer a service-layer transaction that loads the required graph, using a fetch join, entity graph or explicit repository query.</li><li>Map entities to DTOs inside the transaction instead of returning entities whose relationships are serialized later.</li><li>Do not make every relationship eager; that can create large joins and performance regressions.</li><li>Make environment settings comparable and decide deliberately whether Open Session in View is acceptable. Disabling it often exposes the correct boundary earlier.</li></ul>
+          <p>The robust fix is to define what data the use case needs and fetch it within a clear transaction, not to add random getters or catch the exception.</p>
+        </div></div>
+      </div>
+      <div class="accordion-item" data-category="spring-boot">
+        <h2 class="accordion-header" id="springStartupFortyFiveSecondsTop"><button class="accordion-button collapsed text-info" data-bs-toggle="collapse" data-bs-target="#springStartupFortyFiveSecondsTopBody">Spring Boot startup takes 45 seconds. How do you diagnose and fix it?</button></h2>
+        <div id="springStartupFortyFiveSecondsTopBody" class="accordion-collapse collapse" data-bs-parent="#accordionSeniorJava"><div class="accordion-body bg-dark text-light">
+          <p>I would identify which startup phase consumes the time instead of disabling features randomly.</p>
+          <ol><li>Capture startup metrics with Spring Boot startup logging or <code>ApplicationStartup</code>, and compare local, container and production startup.</li><li>Look for slow database migrations, DNS or external calls, secret/config loading, connection-pool initialization, component scanning and bean post-processors.</li><li>Check excessive classpath dependencies, auto-configurations, entity scanning and eager initialization.</li><li>Move nonessential work out of startup, make safe beans lazy, parallelize independent initialization carefully, and fix slow migrations or network timeouts.</li><li>Verify readiness probes do not report ready before required dependencies are usable, and measure startup after every change.</li></ol>
+          <p>For serverless or rapid scaling, consider Spring AOT or native images where appropriate, but validate memory, observability and runtime compatibility.</p>
+        </div></div>
+      </div>
+      <div class="accordion-item" data-category="spring-boot">
+        <h2 class="accordion-header" id="asyncExceptionTop"><button class="accordion-button collapsed text-info" data-bs-toggle="collapse" data-bs-target="#asyncExceptionTopBody">An @Async method throws an exception and nobody catches it. What happens?</button></h2>
+        <div id="asyncExceptionTopBody" class="accordion-collapse collapse" data-bs-parent="#accordionSeniorJava"><div class="accordion-body bg-dark text-light">
+          <p>The behavior depends on the return type. For <code>void</code>, the caller cannot receive the exception; Spring sends it to an <code>AsyncUncaughtExceptionHandler</code>, whose default behavior commonly logs it. For <code>Future</code> or <code>CompletableFuture</code>, the exception is stored in the future and is observed through <code>get()</code>, <code>join()</code>, <code>exceptionally()</code>, <code>handle()</code> or a completion callback.</p>
+          <pre><code class="language-java">@Async
+public CompletableFuture&lt;String&gt; work() {
+    return CompletableFuture.failedFuture(new IllegalStateException("failed"));
+}
+
+work().exceptionally(ex -&gt; {
+    log.error("Async work failed", ex);
+    return "fallback";
+});</code></pre>
+          <p>Configure a named bounded executor, timeouts and monitoring. Ensure <code>@Async</code> is invoked through a Spring proxy, not by self-invocation, and do not acknowledge Kafka or mark a database workflow complete before the async work succeeds.</p>
+        </div></div>
+      </div>
+      <div class="accordion-item" data-category="spring-boot">
+        <h2 class="accordion-header" id="sameTypeBeansInjectionTop"><button class="accordion-button collapsed text-info" data-bs-toggle="collapse" data-bs-target="#sameTypeBeansInjectionTopBody">There are two beans of the same type. How does Spring decide which one to inject?</button></h2>
+        <div id="sameTypeBeansInjectionTopBody" class="accordion-collapse collapse" data-bs-parent="#accordionSeniorJava"><div class="accordion-body bg-dark text-light">
+          <p>Spring first resolves candidates by type. If multiple candidates remain, use a qualifier or designate one as primary. A parameter or field name may also help in supported injection scenarios, but it should not replace explicit configuration.</p>
+          <pre><code class="language-java">@Bean
+@Primary
+PaymentClient primaryPaymentClient() { return new PaymentClient("primary"); }
+
+@Bean("sandboxPaymentClient")
+PaymentClient sandboxPaymentClient() { return new PaymentClient("sandbox"); }
+
+public CheckoutService(
+    @Qualifier("sandboxPaymentClient") PaymentClient client) {
+    this.client = client;
+}</code></pre>
+          <p>Use <code>@Primary</code> for the default choice and <code>@Qualifier</code> where the choice matters. If all implementations are needed, inject <code>List&lt;PaymentClient&gt;</code> or a map and select deliberately. If Spring still cannot resolve the dependency, it fails startup with a candidate ambiguity error.</p>
+        </div></div>
+      </div>
+      <div class="accordion-item" data-category="spring-boot">
+        <h2 class="accordion-header" id="transactionalPrivateMethodPrivateTop"><button class="accordion-button collapsed text-info" data-bs-toggle="collapse" data-bs-target="#transactionalPrivateMethodPrivateTopBody">Why does @Transactional on a private method silently do nothing?</button></h2>
+        <div id="transactionalPrivateMethodPrivateTopBody" class="accordion-collapse collapse" data-bs-parent="#accordionSeniorJava"><div class="accordion-body bg-dark text-light">
+          <p>In the usual Spring proxy mode, <code>@Transactional</code> is applied by an interceptor around a proxy method call. A private method cannot be overridden or intercepted by the proxy, so its annotation does not create a transaction. The same self-invocation issue applies when one method in a bean directly calls another annotated method on <code>this</code>.</p>
+          <p>Put the transactional boundary on a public service method called through the Spring bean proxy, or move the operation to another bean. AspectJ weaving is another option, but it adds complexity. Also ensure the exception escapes the transactional method when rollback is expected; by default Spring rolls back unchecked exceptions, not every checked exception.</p>
+          <pre><code class="language-java">@Service
+class PaymentService {
+    @Transactional
+    public void processPayment() {
+        repository.save(...);
+        validateAndBuild();
+    }
+
+    private void validateAndBuild() { }
+}</code></pre>
+        </div></div>
+      </div>
+      <div class="accordion-item" data-category="java">
+        <h2 class="accordion-header" id="g1gcVsZgcProductionTop">
+          <button class="accordion-button collapsed text-info" data-bs-toggle="collapse" data-bs-target="#g1gcVsZgcProductionTopBody">When would you choose G1GC over ZGC in production?</button>
+        </h2>
+        <div id="g1gcVsZgcProductionTopBody" class="accordion-collapse collapse" data-bs-parent="#accordionSeniorJava">
+          <div class="accordion-body bg-dark text-light">
+            <p><strong>I choose based on the latency target, heap size, Java version, workload, and operational validation rather than assuming one collector is always better.</strong></p>
+            <h5 class="text-warning">Choose G1GC when</h5>
+            <ul>
+              <li>The application needs predictable pause targets and has a medium-to-large heap.</li>
+              <li>Throughput remains important and the workload has a mix of short-lived and long-lived objects.</li>
+              <li>The team already operates G1 reliably and the measured pauses meet the service-level objective.</li>
+              <li>The application runs on a Java version where G1 is the established, well-tested default.</li>
+            </ul>
+            <h5 class="text-warning">Choose ZGC when</h5>
+            <ul>
+              <li>Very low pause latency is a primary requirement, especially with a large heap.</li>
+              <li>Long stop-the-world pauses are more damaging than a possible throughput or memory-overhead trade-off.</li>
+              <li>The Java runtime and deployment environment support the required ZGC behavior and have passed load testing.</li>
+            </ul>
+            <p>I would compare p95/p99 pause time, application throughput, allocation rate, CPU, heap occupancy and tail latency under production-like load. I would also confirm that container memory limits include JVM and native overhead, then roll out the selected collector gradually with a rollback plan.</p>
+            <blockquote class="border-start border-info border-3 ps-3">G1GC is a strong general-purpose choice when balanced throughput and predictable pauses are required. ZGC is preferable when extremely low pause times, particularly on large heaps, are the dominant requirement. I would decide from measured workload and SLO data.</blockquote>
+          </div>
+        </div>
+      </div>
+      <div class="accordion-item" data-category="java">
+        <h2 class="accordion-header" id="gcPauseEveryThirtySecondsTop">
+          <button class="accordion-button collapsed text-info" data-bs-toggle="collapse" data-bs-target="#gcPauseEveryThirtySecondsTopBody">GC runs every 30 seconds and pauses the app for 2 seconds each time. How would you fix it?</button>
+        </h2>
+        <div id="gcPauseEveryThirtySecondsTopBody" class="accordion-collapse collapse" data-bs-parent="#accordionSeniorJava">
+          <div class="accordion-body bg-dark text-light">
+            <p><strong>I would first confirm whether the pauses are caused by young collections, mixed collections, full GC, allocation pressure, or memory pressure. I would not change GC flags blindly.</strong></p>
+            <ol>
+              <li>Capture GC unified logs, JFR data, heap usage, allocation rate, pause causes and post-GC occupancy.</li>
+              <li>Check whether the application is creating excessive temporary objects, retaining objects unexpectedly, or loading large batches into memory.</li>
+              <li>Inspect heap sizing and container limits. An undersized heap can cause frequent collections; an oversized heap can create longer collection work or violate pod limits.</li>
+              <li>Investigate old-generation growth, humongous allocations, large caches, unbounded queues and large request or batch payloads.</li>
+              <li>Optimize the allocation sources, bound caches and queues, stream large data, and release references when work completes.</li>
+              <li>Only after measurement, tune the selected collector and pause target, then validate with load testing.</li>
+            </ol>
+            <p>For G1, I would review heap sizing, <code>MaxGCPauseMillis</code>, region sizing and humongous allocations. I would avoid forcing frequent collections with <code>System.gc()</code> and would not simply increase the heap without checking container capacity and leak symptoms.</p>
+            <p>If old-generation occupancy continues rising after full collections, I would take a heap dump and analyze dominators and retained sizes with tools such as Eclipse MAT or JFR. That indicates a retention problem rather than merely a GC scheduling problem.</p>
+            <blockquote class="border-start border-info border-3 ps-3">I would measure first, identify the collection type and allocation or retention source, reduce unnecessary allocations and unbounded memory growth, then tune heap and GC settings based on load-test results. The goal is to reduce pause time without hiding an underlying leak.</blockquote>
+          </div>
+        </div>
+      </div>
+      <div class="accordion-item" data-category="java">
+        <h2 class="accordion-header" id="oomAfterThirtyDaysTop">
+          <button class="accordion-button collapsed text-info" data-bs-toggle="collapse" data-bs-target="#oomAfterThirtyDaysTopBody">The application ran for 30 days and then crashed with OutOfMemoryError, with no code changes. What happened?</button>
+        </h2>
+        <div id="oomAfterThirtyDaysTopBody" class="accordion-collapse collapse" data-bs-parent="#accordionSeniorJava">
+          <div class="accordion-body bg-dark text-light">
+            <p><strong>The most likely explanation is a gradual resource-retention problem or a workload/environment change, not necessarily a recent deployment.</strong></p>
+            <h5 class="text-warning">What I would investigate</h5>
+            <ul>
+              <li>Confirm the exact error: Java heap space, GC overhead limit, Metaspace, direct buffer memory, native memory, or the container OOM killer.</li>
+              <li>Review heap and non-heap trends, GC logs, pod/container memory metrics, restart history and traffic volume over the 30 days.</li>
+              <li>Check whether a cache, collection, queue, ThreadLocal, listener, session map or metrics label set grows without a bound.</li>
+              <li>Compare heap dumps from an early healthy period and near failure, then inspect dominator trees and retained sizes.</li>
+              <li>Check for a workload change such as more traffic, larger payloads, new customer data, a stuck downstream dependency or an unprocessed backlog.</li>
+              <li>Review dependency, configuration, scheduled-job and infrastructure changes, including changes outside the application repository.</li>
+            </ul>
+            <h5 class="text-warning">How I would recover and prevent recurrence</h5>
+            <p>I would preserve evidence where possible, restart or scale the service to restore availability, and temporarily reduce traffic or disable the offending workload if safe. I would enable heap dumps on OOM, GC logs, JFR or continuous memory metrics, fix the retention or capacity issue, add a regression test or limit, and load-test the correction. Increasing <code>-Xmx</code> may buy time, but it is not a fix for an unbounded leak.</p>
+            <blockquote class="border-start border-info border-3 ps-3">No code change does not mean no cause. I would distinguish a Java heap leak from native or container memory pressure, correlate memory growth with workload and infrastructure metrics, use heap dumps and GC evidence to identify retained objects, and then fix the retention or capacity problem.</blockquote>
+          </div>
+        </div>
+      </div>
+      <div class="accordion-item" data-category="java">
+        <h2 class="accordion-header" id="threadLocalMemoryLeakTop">
+          <button class="accordion-button collapsed text-info" data-bs-toggle="collapse" data-bs-target="#threadLocalMemoryLeakTopBody">A ThreadLocal variable is causing a memory leak. How?</button>
+        </h2>
+        <div id="threadLocalMemoryLeakTopBody" class="accordion-collapse collapse" data-bs-parent="#accordionSeniorJava">
+          <div class="accordion-body bg-dark text-light">
+            <p><strong>The usual cause is failing to remove a ThreadLocal value when using long-lived pooled threads.</strong></p>
+
+            <h5 class="text-warning">1. Why it happens</h5>
+            <p><code>ThreadLocal</code> stores a separate value for each thread. In a Spring Boot web application, request threads are commonly reused by a thread pool.</p>
+            <pre><code class="language-java">public class UserContext {
+    private static final ThreadLocal&lt;String&gt; USER = new ThreadLocal&lt;&gt;();
+
+    public static void setUser(String user) { USER.set(user); }
+    public static String getUser() { return USER.get(); }
+    public static void clear() { USER.remove(); }
+}</code></pre>
+            <p>If a request stores a large user context and does not clear it, the worker thread can retain that value after the request finishes and expose it to a later request. The risk is higher when the value references large graphs such as security, tenant, or request context objects.</p>
+
+            <h5 class="text-warning">2. Why garbage collection may not immediately help</h5>
+            <p>Each thread has a <code>ThreadLocalMap</code>. Its keys are weak references to <code>ThreadLocal</code> objects, but the associated values are strongly referenced. If the key is garbage-collected, a stale entry can still retain its value until the map cleans it up or the thread terminates. Pool threads may live for a long time.</p>
+
+            <h5 class="text-warning">3. Correct cleanup</h5>
+            <pre><code class="language-java">public void processRequest(String user) {
+    try {
+        UserContext.setUser(user);
+        // Business processing
+    } finally {
+        UserContext.clear();
+    }
+}</code></pre>
+            <p>The <code>finally</code> block is essential so cleanup also happens when processing throws an exception. The same rule applies to MDC, tenant context, trace IDs, and other ThreadLocal-based state.</p>
+
+            <h5 class="text-warning">4. Important considerations</h5>
+            <ul>
+              <li>Do not assume a request ends the lifetime of a pooled thread.</li>
+              <li>Do not retain large objects when a small identifier is sufficient.</li>
+              <li>ThreadLocal values do not automatically propagate to CompletableFuture or executor threads.</li>
+              <li>Use framework-managed cleanup where available, but still verify custom context handling.</li>
+            </ul>
+
+            <h5 class="text-warning">Interview-ready answer</h5>
+            <blockquote class="border-start border-info border-3 ps-3">ThreadLocal can cause memory leaks when a value is set on a thread-pool thread and never removed. The thread remains alive and retains the value between requests. ThreadLocalMap uses weak references for keys but strong references for values, so a stale value can remain until cleanup or thread termination. I prevent this by calling <code>remove()</code> in a <code>finally</code> block after request or task processing.</blockquote>
+          </div>
+        </div>
+      </div>
+      <div class="accordion-item" data-category="java">
+        <h2 class="accordion-header" id="doubleCheckedLockingVolatileTop">
+          <button class="accordion-button collapsed text-info" data-bs-toggle="collapse" data-bs-target="#doubleCheckedLockingVolatileTopBody">Double-checked locking in a singleton: why do you need volatile?</button>
+        </h2>
+        <div id="doubleCheckedLockingVolatileTopBody" class="accordion-collapse collapse" data-bs-parent="#accordionSeniorJava">
+          <div class="accordion-body bg-dark text-light">
+            <p><strong><code>volatile</code> is required in Double-Checked Locking to prevent unsafe instruction reordering and ensure that every thread sees a fully initialized singleton object.</strong></p>
+
+            <h5 class="text-warning">1. Double-Checked Locking implementation</h5>
+            <pre><code class="language-java">public class Singleton {
+    private static volatile Singleton instance;
+
+    private Singleton() { }
+
+    public static Singleton getInstance() {
+        if (instance == null) {
+            synchronized (Singleton.class) {
+                if (instance == null) {
+                    instance = new Singleton();
+                }
+            }
+        }
+        return instance;
+    }
+}</code></pre>
+            <ul><li>The first check avoids synchronization after initialization.</li><li>The second check prevents multiple threads from creating multiple instances while waiting for the lock.</li></ul>
+
+            <h5 class="text-warning">2. Why publication can be unsafe without volatile</h5>
+            <p><code>instance = new Singleton()</code> conceptually involves:</p>
+            <ol><li>Allocating memory.</li><li>Initializing the object by executing its constructor.</li><li>Assigning the reference to <code>instance</code>.</li></ol>
+            <p>Without <code>volatile</code>, the JVM and CPU may reorder operations permitted by the Java Memory Model. Another thread could observe a non-null reference before all constructor initialization writes are visible. It may then use a partially initialized object.</p>
+
+            <h5 class="text-warning">3. How volatile solves it</h5>
+            <pre><code class="language-java">private static volatile Singleton instance;</code></pre>
+            <p><code>volatile</code> provides:</p>
+            <ul><li><strong>Visibility:</strong> A thread reading the reference sees the latest write.</li><li><strong>Ordering:</strong> The relevant initialization writes cannot be reordered across volatile publication in a way that breaks safe initialization.</li></ul>
+            <p>This establishes the required happens-before relationship under the Java Memory Model.</p>
+
+            <h5 class="text-warning">4. Why not synchronize the whole method?</h5>
+            <pre><code class="language-java">public static synchronized Singleton getInstance() {
+    if (instance == null) {
+        instance = new Singleton();
+    }
+    return instance;
+}</code></pre>
+            <p>This is thread-safe, but every call acquires the class-level lock, even after initialization. Double-checked locking avoids that repeated synchronization overhead after the singleton is created.</p>
+
+            <h5 class="text-warning">5. Comparison</h5>
+            <table class="table table-dark table-bordered"><thead><tr><th>Approach</th><th>Thread-safe?</th><th>Performance</th></tr></thead><tbody><tr><td>Basic lazy singleton</td><td>No</td><td>Fast but unsafe</td></tr><tr><td>Synchronized method</td><td>Yes</td><td>Locks every call</td></tr><tr><td>DCL plus volatile</td><td>Yes</td><td>Avoids lock after initialization</td></tr><tr><td>Static holder pattern</td><td>Yes</td><td>Lazy and efficient</td></tr></tbody></table>
+
+            <h5 class="text-warning">6. Recommended alternative: Static Holder Pattern</h5>
+            <pre><code class="language-java">public class Singleton {
+    private Singleton() { }
+
+    private static class Holder {
+        private static final Singleton INSTANCE =
+                new Singleton();
+    }
+
+    public static Singleton getInstance() {
+        return Holder.INSTANCE;
+    }
+}</code></pre>
+            <p>The JVM initializes the holder class when it is first actively used. Class initialization is thread-safe, so explicit synchronization and <code>volatile</code> are unnecessary.</p>
+
+            <h5 class="text-warning">Interview-ready answer</h5>
+            <blockquote class="border-start border-info border-3 ps-3">Double-checked locking needs volatile because creating an object involves allocation, construction, and reference publication, and without volatile another thread could observe the reference before the constructor's writes are visible. Volatile provides visibility and ordering through the Java Memory Model. The first null check avoids locking after initialization, and the second prevents duplicate creation. In production, I often prefer the static-holder pattern because JVM class initialization provides lazy, thread-safe initialization without explicit locking.</blockquote>
+          </div>
+        </div>
+      </div>
+      <div class="accordion-item" data-category="java">
+      <div class="accordion-item" data-category="java">
+        <h2 class="accordion-header" id="lockAccessModifierThreadSharingTop">
+          <button class="accordion-button collapsed text-info" data-bs-toggle="collapse" data-bs-target="#lockAccessModifierThreadSharingTopBody">Does private on a lock object prevent it from being shared across threads?</button>
+        </h2>
+        <div id="lockAccessModifierThreadSharingTopBody" class="accordion-collapse collapse" data-bs-parent="#accordionSeniorJava">
+          <div class="accordion-body bg-dark text-light">
+            <p><strong>No.</strong> This mixes two different concepts: access modifiers and thread synchronization. The <code>private</code> modifier controls which classes can directly access the field; it does not determine whether the referenced object is shared across threads.</p>
+
+            <h5 class="text-warning">1. What does private final mean?</h5>
+            <pre><code class="language-java">private final Object departmentLock = new Object();</code></pre>
+            <ul>
+              <li><code>private</code>: Only the declaring class can directly access the field.</li>
+              <li><code>final</code>: The reference cannot be reassigned after initialization.</li>
+              <li><code>new Object()</code>: Creates the object used as the lock monitor.</li>
+            </ul>
+            <p><code>private</code> does not make the lock global, local to one thread, or inaccessible to threads executing methods on the same object.</p>
+
+            <h5 class="text-warning">2. How is the lock shared across threads?</h5>
+            <pre><code class="language-java">public class EmployeeService {
+    private final Object employeeLock = new Object();
+
+    public void saveEmployee() {
+        synchronized (employeeLock) {
+            System.out.println("Employee saved");
+        }
+    }
+}
+
+// One Spring singleton instance
+EmployeeService service = applicationContext
+        .getBean(EmployeeService.class);
+
+Thread t1 = new Thread(service::saveEmployee);
+Thread t2 = new Thread(service::saveEmployee);</code></pre>
+            <p>Both threads call methods on the same <code>EmployeeService</code> instance. Therefore, both methods use the same <code>employeeLock</code> object and compete for the same monitor. One thread enters the critical section while the other waits.</p>
+
+            <h5 class="text-warning">3. What if private becomes public?</h5>
+            <pre><code class="language-java">public final Object departmentLock = new Object();</code></pre>
+            <p>It can still synchronize threads, but other classes can now access the lock directly. That is generally undesirable because external code could acquire the lock and unexpectedly block service methods. It also exposes an implementation detail.</p>
+
+            <h5 class="text-warning">4. Access modifiers and synchronization</h5>
+            <table class="table table-dark table-bordered"><thead><tr><th>Modifier</th><th>Direct access</th><th>Synchronization capability</th></tr></thead><tbody><tr><td><code>private</code></td><td>Declaring class</td><td>Yes</td></tr><tr><td>Default</td><td>Same package</td><td>Yes</td></tr><tr><td><code>protected</code></td><td>Same package and subclasses</td><td>Yes</td></tr><tr><td><code>public</code></td><td>Everywhere</td><td>Yes</td></tr></tbody></table>
+            <p>All four access levels can be used for synchronization. The modifier controls visibility, not locking semantics.</p>
+
+            <h5 class="text-warning">Best practice</h5>
+            <pre><code class="language-java">private final Object employeeLock = new Object();
+private final Object departmentLock = new Object();</code></pre>
+            <p>Keep lock objects <code>private</code> and <code>final</code> to protect lock ownership and prevent accidental reassignment.</p>
+
+            <p><strong>Important:</strong> If two different <code>EmployeeService</code> instances are created, each instance gets its own lock objects. <code>private</code> does not make a lock global or shared across all instances.</p>
+
+            <h5 class="text-warning">Interview-ready answer</h5>
+            <blockquote class="border-start border-info border-3 ps-3">Private only controls direct field access; it does not prevent sharing across threads. If multiple threads call methods on the same Spring singleton, they see the same private final lock object and synchronize on the same monitor. Public, protected, default, and private fields can all be used for synchronization, but private final is the best practice because it hides the lock and prevents reassignment. Separate service instances still have separate locks.</blockquote>
+          </div>
+        </div>
+      </div>
+      <div class="accordion-item" data-category="java">
+      <div class="accordion-item" data-category="java">
+        <h2 class="accordion-header" id="excessiveSynchronizationSlowAppTop">
+          <button class="accordion-button collapsed text-info" data-bs-toggle="collapse" data-bs-target="#excessiveSynchronizationSlowAppTopBody">Your code uses synchronized everywhere and the application is slow. What is wrong?</button>
+        </h2>
+        <div id="excessiveSynchronizationSlowAppTopBody" class="accordion-collapse collapse" data-bs-parent="#accordionSeniorJava">
+          <div class="accordion-body bg-dark text-light">
+            <p>The likely problem is <strong>excessive synchronization causing thread contention</strong>. Multiple threads may exist, but they execute one at a time while waiting for the same monitor.</p>
+
+            <h5 class="text-warning">1. What is wrong with synchronized everywhere?</h5>
+            <pre><code class="language-java">public class EmployeeService {
+    public synchronized void saveEmployee() {
+        // Database operation
+    }
+
+    public synchronized void getEmployee() {
+        // Read operation
+    }
+
+    public synchronized void generateReport() {
+        // Report generation
+    }
+}</code></pre>
+            <p>All three instance methods use the same object-level monitor. If one thread enters <code>saveEmployee()</code>, other threads cannot enter the other synchronized methods on that same instance until the lock is released. This creates blocking and reduces throughput.</p>
+
+            <h5 class="text-warning">2. Reduce the synchronized region</h5>
+            <p>Do not hold a lock during validation, database work, network calls, or other independent processing. Synchronize only the shared-state modification:</p>
+            <pre><code class="language-java">public void saveEmployee() {
+    validateEmployee();
+
+    synchronized (this) {
+        employeeCount++;
+    }
+
+    sendNotification();
+}</code></pre>
+
+            <h5 class="text-warning">3. Use separate locks for independent resources</h5>
+            <pre><code class="language-java">private final Object employeeLock = new Object();
+private final Object departmentLock = new Object();
+
+public void saveEmployee() {
+    synchronized (employeeLock) {
+        // Employee modification
+    }
+}
+
+public void saveDepartment() {
+    synchronized (departmentLock) {
+        // Department modification
+    }
+}</code></pre>
+            <p>Independent operations can then execute concurrently. Use a consistent lock order when multiple locks are needed to avoid deadlocks.</p>
+
+            <h5 class="text-warning">4. Use concurrent collections</h5>
+            <pre><code class="language-java">Map&lt;Integer, Employee&gt; employees =
+        new ConcurrentHashMap&lt;&gt;();</code></pre>
+            <p>This provides thread-safe concurrent access for individual map operations. Compound operations still need atomic methods such as <code>compute()</code> or <code>merge()</code>.</p>
+
+            <h5 class="text-warning">5. Use atomic variables for simple state</h5>
+            <pre><code class="language-java">private final AtomicInteger employeeCount =
+        new AtomicInteger(0);
+
+public void increment() {
+    employeeCount.incrementAndGet();
+}</code></pre>
+            <p>This avoids a synchronized block for a simple atomic counter update.</p>
+
+            <h5 class="text-warning">6. Production investigation</h5>
+            <ol>
+              <li>Capture a thread dump and identify <code>BLOCKED</code> threads.</li>
+              <li>Use Java Flight Recorder to inspect monitor contention and lock-wait time.</li>
+              <li>Check CPU utilization to distinguish lock contention from CPU saturation.</li>
+              <li>Find long-running operations inside synchronized blocks.</li>
+              <li>Verify whether the shared state actually requires synchronization.</li>
+            </ol>
+
+            <h5 class="text-warning">Interview-ready answer</h5>
+            <blockquote class="border-start border-info border-3 ps-3">Excessive synchronization reduces concurrency because multiple threads compete for the same monitor. This creates lock contention, blocking, and reduced throughput. I would identify contended locks using thread dumps and JFR, minimize critical sections, avoid holding locks during database or network calls, use separate locks for independent resources, and consider concurrent collections or atomic variables where appropriate. I would not remove synchronization blindly because that could introduce race conditions.</blockquote>
+          </div>
+        </div>
+      </div>
+      <div class="accordion-item" data-category="java">
+      <div class="accordion-item" data-category="java">
+        <h2 class="accordion-header" id="hashMapGetFiveHundredMsTop">
+          <button class="accordion-button collapsed text-info" data-bs-toggle="collapse" data-bs-target="#hashMapGetFiveHundredMsTopBody">One million entries have good hashCode implementations, but HashMap.get() takes 500 ms. What are the next three things you investigate?</button>
+        </h2>
+        <div id="hashMapGetFiveHundredMsTopBody" class="accordion-collapse collapse" data-bs-parent="#accordionSeniorJava">
+          <div class="accordion-body bg-dark text-light">
+            <h5 class="text-warning">1. Verify that the measurement is really HashMap.get()</h5>
+            <p>The delay may come from a database call, logging, synchronization, object creation, or another operation around the lookup. Isolate and measure the lookup separately:</p>
+            <pre><code class="language-java">long start = System.nanoTime();
+String value = map.get(key);
+long end = System.nanoTime();
+
+System.out.println(
+        "Time: " + (end - start) + " ns");</code></pre>
+            <p>For reliable measurements, use a proper benchmark such as JMH rather than relying only on a single <code>System.nanoTime()</code> call.</p>
+
+            <h5 class="text-warning">2. Profile equals() and hashCode()</h5>
+            <p>Good hash distribution does not mean that key comparison is cheap. When Java finds candidate keys in a bucket, it may call <code>equals()</code> to identify the correct key. Expensive calculations or comparisons of large object graphs can add significant latency.</p>
+            <p>I would inspect the key class, profile CPU time, and verify that <code>equals()</code> and <code>hashCode()</code> use stable, small, immutable fields.</p>
+
+            <h5 class="text-warning">3. Investigate GC and memory pressure</h5>
+            <p>One million entries can consume considerable heap. Garbage-collection pauses or memory pressure can make an operation appear to take 500 milliseconds even when the map lookup itself is fast.</p>
+            <ul>
+              <li>Check heap utilization.</li>
+              <li>Check GC frequency and pause duration.</li>
+              <li>Use JFR allocation and CPU profiles.</li>
+              <li>Inspect object sizes and overall memory footprint.</li>
+            </ul>
+
+            <h5 class="text-warning">Interview-ready answer</h5>
+            <blockquote class="border-start border-info border-3 ps-3">I would first isolate the HashMap lookup using a proper benchmark and confirm the 500 milliseconds is not coming from surrounding work. Next, I would profile equals() and hashCode(), because key comparison can be expensive even when hash distribution is good. Finally, I would inspect JVM memory pressure and garbage-collection activity using JFR and GC logs. This separates a real map-lookup problem from measurement error, expensive key logic, or JVM pauses.</blockquote>
+          </div>
+        </div>
+      </div>
+      <div class="accordion-item" data-category="java">
+      <div class="accordion-item" data-category="java">
+        <h2 class="accordion-header" id="hashMapMillionEntriesPerformanceTop">
+          <button class="accordion-button collapsed text-info" data-bs-toggle="collapse" data-bs-target="#hashMapMillionEntriesPerformanceTopBody">HashMap has 1 million entries and performance is degrading. Why, and what do you do?</button>
+        </h2>
+        <div id="hashMapMillionEntriesPerformanceTopBody" class="accordion-collapse collapse" data-bs-parent="#accordionSeniorJava">
+          <div class="accordion-body bg-dark text-light">
+            <p>I would not immediately assume that <code>HashMap</code> itself is slow. I would investigate hashing, collisions, resizing, memory pressure, garbage collection, and access patterns.</p>
+
+            <h5 class="text-warning">1. Why can performance degrade?</h5>
+            <p><strong>Hash collisions:</strong> Multiple keys may map to the same bucket. Average lookup is expected to be <code>O(1)</code>, but collisions can degrade lookup performance. In Java 8 and later, heavily populated collision buckets can become balanced trees, providing approximately <code>O(log n)</code> lookup when treeification conditions are met.</p>
+
+            <p><strong>Poor <code>hashCode()</code> implementation:</strong></p>
+            <pre><code class="language-java">class Employee {
+    private int id;
+
+    @Override
+    public int hashCode() {
+        return 1; // Bad implementation
+    }
+}</code></pre>
+            <p>This puts many entries into the same bucket and creates excessive collisions.</p>
+
+            <p><strong>Frequent resizing:</strong> A <code>HashMap</code> resizes when its size exceeds:</p>
+            <pre><code class="language-text">capacity * loadFactor</code></pre>
+            <p>The default load factor is <code>0.75</code>. With capacity 16, resizing is triggered after the map grows beyond approximately 12 entries. Resizing allocates a larger table and redistributes entries.</p>
+
+            <p><strong>Memory and GC pressure:</strong> One million entries consume memory for the bucket array, node objects, keys, values, references, and object alignment. This can increase garbage-collection frequency and pause times.</p>
+
+            <h5 class="text-warning">2. What would I do?</h5>
+            <table class="table table-dark table-bordered"><thead><tr><th>Problem</th><th>Solution</th></tr></thead><tbody><tr><td>Frequent resizing</td><td>Initialize with appropriate capacity</td></tr><tr><td>Hash collisions</td><td>Improve <code>hashCode()</code> and <code>equals()</code></td></tr><tr><td>Poor key design</td><td>Use immutable keys</td></tr><tr><td>Memory pressure</td><td>Consider primitive-specialized maps or compact data structures</td></tr><tr><td>High concurrency</td><td>Consider <code>ConcurrentHashMap</code></td></tr><tr><td>Excessive data</td><td>Evaluate caching, eviction, or database-backed storage</td></tr></tbody></table>
+
+            <p><strong>Pre-size the map:</strong></p>
+            <pre><code class="language-java">int expectedEntries = 1_000_000;
+float loadFactor = 0.75f;
+int capacity = (int) (expectedEntries / loadFactor) + 1;
+
+Map&lt;Integer, String&gt; map = new HashMap&lt;&gt;(capacity);</code></pre>
+            <p>This reduces repeated resizing when the expected size is known.</p>
+
+            <p><strong>Use correct immutable keys:</strong></p>
+            <pre><code class="language-java">class Employee {
+    private final int id;
+
+    Employee(int id) {
+        this.id = id;
+    }
+
+    @Override
+    public int hashCode() {
+        return Integer.hashCode(id);
+    }
+
+    @Override
+    public boolean equals(Object obj) {
+        if (this == obj) return true;
+        if (!(obj instanceof Employee other)) return false;
+        return id == other.id;
+    }
+}</code></pre>
+
+            <p><strong>Use <code>ConcurrentHashMap</code> for concurrent access:</strong></p>
+            <pre><code class="language-java">Map&lt;Integer, String&gt; map =
+        new ConcurrentHashMap&lt;&gt;();</code></pre>
+            <p>It provides thread-safe concurrent operations, but it does not inherently improve single-threaded lookup performance.</p>
+
+            <h5 class="text-warning">3. Production troubleshooting</h5>
+            <ol>
+              <li>Check CPU, heap usage, and garbage-collection logs.</li>
+              <li>Profile the application using Java Flight Recorder.</li>
+              <li>Inspect key distribution and hash collisions.</li>
+              <li>Check whether resizing is happening frequently.</li>
+              <li>Measure <code>get()</code>, <code>put()</code>, and iteration latency separately.</li>
+              <li>Check whether the application creates excessive temporary objects.</li>
+            </ol>
+
+            <h5 class="text-warning">Interview-ready answer</h5>
+            <blockquote class="border-start border-info border-3 ps-3">If a HashMap containing one million entries experiences performance degradation, I would investigate hash collisions, poor hashCode implementation, frequent resizing, and memory or GC pressure. If the expected size is known, I would initialize the map with an appropriate capacity. I would ensure custom keys have correct, well-distributed hashCode and equals implementations and use immutable keys. If concurrent access is involved, I would consider ConcurrentHashMap. Finally, I would use JFR and GC logs to identify the actual bottleneck instead of assuming the HashMap itself is the problem.</blockquote>
+          </div>
+        </div>
+      </div>
+      <div class="accordion-item" data-category="sql">
       <div class="accordion-item" data-category="sql">
         <h2 class="accordion-header" id="databaseArchitectureQuestionTop">
           <button class="accordion-button collapsed text-info" data-bs-toggle="collapse" data-bs-target="#databaseArchitectureQuestionTopBody">What kind of database architecture are you using?</button>
