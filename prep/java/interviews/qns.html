@@ -222,6 +222,377 @@
         onkeyup="searchQuestions()" />
     </div>
     <div class="accordion" id="accordionSeniorJava">
+      <div class="accordion-item" data-category="sql">
+        <h2 class="accordion-header" id="sqlSecondHighestSalaryTop"><button class="accordion-button collapsed text-info" data-bs-toggle="collapse" data-bs-target="#sqlSecondHighestSalaryTopBody">Find the second-highest salary</button></h2>
+        <div id="sqlSecondHighestSalaryTopBody" class="accordion-collapse collapse" data-bs-parent="#accordionSeniorJava"><div class="accordion-body bg-dark text-light"><pre><code class="language-sql">SELECT DISTINCT salary
+FROM employee
+ORDER BY salary DESC
+LIMIT 1 OFFSET 1;</code></pre><p><code>DISTINCT</code> makes this the second-highest distinct salary. In databases without <code>LIMIT</code>, use <code>DENSE_RANK()</code> or a database-specific pagination syntax.</p></div></div>
+      </div>
+      <div class="accordion-item" data-category="sql">
+        <h2 class="accordion-header" id="sqlHighestPaidDepartmentTop"><button class="accordion-button collapsed text-info" data-bs-toggle="collapse" data-bs-target="#sqlHighestPaidDepartmentTopBody">Find the highest-paid employee in each department</button></h2>
+        <div id="sqlHighestPaidDepartmentTopBody" class="accordion-collapse collapse" data-bs-parent="#accordionSeniorJava"><div class="accordion-body bg-dark text-light"><pre><code class="language-sql">SELECT dept_name, emp_name, salary
+FROM (
+    SELECT d.dept_name, e.emp_name, e.salary,
+           ROW_NUMBER() OVER (
+               PARTITION BY d.dept_id
+               ORDER BY e.salary DESC
+           ) AS rn
+    FROM employee e
+    JOIN department d ON d.dept_id = e.dept_id
+) t
+WHERE rn = 1
+ORDER BY salary DESC;</code></pre><p><code>ROW_NUMBER()</code> returns exactly one employee per department. Use <code>RANK()</code> or <code>DENSE_RANK()</code> instead if all employees tied for the highest salary must be returned.</p></div></div>
+      </div>
+      <div class="accordion-item" data-category="sql">
+        <h2 class="accordion-header" id="sqlTopTwoDepartmentSalariesTop"><button class="accordion-button collapsed text-info" data-bs-toggle="collapse" data-bs-target="#sqlTopTwoDepartmentSalariesTopBody">Find the top two salaries in each department</button></h2>
+        <div id="sqlTopTwoDepartmentSalariesTopBody" class="accordion-collapse collapse" data-bs-parent="#accordionSeniorJava"><div class="accordion-body bg-dark text-light"><pre><code class="language-sql">SELECT dept_name, emp_name, salary
+FROM (
+    SELECT d.dept_name, e.emp_name, e.salary,
+           ROW_NUMBER() OVER (
+               PARTITION BY d.dept_id
+               ORDER BY e.salary DESC
+           ) AS rn
+    FROM employee e
+    JOIN department d ON d.dept_id = e.dept_id
+) t
+WHERE rn &lt;= 2
+ORDER BY salary DESC;</code></pre><p>This returns at most two employees per department. Use <code>DENSE_RANK() &lt;= 2</code> when “top two” means two distinct salary levels and ties should be included.</p></div></div>
+      </div>
+      <div class="accordion-item" data-category="sql">
+        <h2 class="accordion-header" id="sqlDepartmentsMoreThanFiveTop"><button class="accordion-button collapsed text-info" data-bs-toggle="collapse" data-bs-target="#sqlDepartmentsMoreThanFiveTopBody">Find departments having more than five employees</button></h2>
+        <div id="sqlDepartmentsMoreThanFiveTopBody" class="accordion-collapse collapse" data-bs-parent="#accordionSeniorJava"><div class="accordion-body bg-dark text-light"><pre><code class="language-sql">SELECT d.dept_name, COUNT(e.emp_id) AS employee_count
+FROM department d
+JOIN employee e ON e.dept_id = d.dept_id
+GROUP BY d.dept_id, d.dept_name
+HAVING COUNT(e.emp_id) &gt; 5;</code></pre><p>Grouping by the department identifier and name avoids accidental grouping problems when names are not unique. Use a <code>LEFT JOIN</code> when departments with zero employees must also be considered.</p></div></div>
+      </div>
+      <div class="accordion-item" data-category="sql">
+        <h2 class="accordion-header" id="sqlAboveDepartmentAverageTop"><button class="accordion-button collapsed text-info" data-bs-toggle="collapse" data-bs-target="#sqlAboveDepartmentAverageTopBody">Find employees earning more than their department average salary</button></h2>
+        <div id="sqlAboveDepartmentAverageTopBody" class="accordion-collapse collapse" data-bs-parent="#accordionSeniorJava"><div class="accordion-body bg-dark text-light">
+          <p>Using a window function:</p>
+          <pre><code class="language-sql">SELECT *
+FROM (
+    SELECT e.emp_id, e.emp_name, e.salary, d.dept_name,
+           AVG(e.salary) OVER (
+               PARTITION BY e.dept_id
+           ) AS avg_salary
+    FROM employee e
+    JOIN department d ON e.dept_id = d.dept_id
+) t
+WHERE salary &gt; avg_salary
+ORDER BY dept_name, salary DESC;</code></pre>
+          <p>Equivalent correlated subquery:</p>
+          <pre><code class="language-sql">SELECT e.emp_id, e.emp_name, e.salary, d.dept_name
+FROM employee e
+JOIN department d ON e.dept_id = d.dept_id
+WHERE e.salary &gt; (
+    SELECT AVG(e2.salary)
+    FROM employee e2
+    WHERE e2.dept_id = e.dept_id
+)
+ORDER BY d.dept_name, e.salary DESC;</code></pre>
+        </div></div>
+      </div>
+      <div class="accordion-item" data-category="sql">
+        <h2 class="accordion-header" id="sqlThirdHighestDistinctSalaryTop"><button class="accordion-button collapsed text-info" data-bs-toggle="collapse" data-bs-target="#sqlThirdHighestDistinctSalaryTopBody">Find the third-highest distinct salary</button></h2>
+        <div id="sqlThirdHighestDistinctSalaryTopBody" class="accordion-collapse collapse" data-bs-parent="#accordionSeniorJava"><div class="accordion-body bg-dark text-light"><pre><code class="language-sql">SELECT DISTINCT salary
+FROM employee
+ORDER BY salary DESC
+LIMIT 1 OFFSET 2;</code></pre><p>The offset is zero-based, so <code>OFFSET 2</code> selects the third distinct salary. <code>DENSE_RANK() = 3</code> is a portable window-function alternative.</p></div></div>
+      </div>
+      <div class="accordion-item" data-category="sql">
+        <h2 class="accordion-header" id="sqlJoinedAfter2020Top"><button class="accordion-button collapsed text-info" data-bs-toggle="collapse" data-bs-target="#sqlJoinedAfter2020TopBody">Find employees who joined after 2020</button></h2>
+        <div id="sqlJoinedAfter2020TopBody" class="accordion-collapse collapse" data-bs-parent="#accordionSeniorJava"><div class="accordion-body bg-dark text-light"><pre><code class="language-sql">SELECT *
+FROM employee
+WHERE EXTRACT(YEAR FROM doj) &gt; 2020;</code></pre><p>Use the date function supported by the target database. For an indexed date column, a range predicate is often better because applying a function to the column can prevent index use:</p><pre><code class="language-sql">WHERE doj &gt;= DATE '2021-01-01'</code></pre></div></div>
+      </div>
+      <div class="accordion-item" data-category="sql">
+        <h2 class="accordion-header" id="sqlDepartmentsNoEmployeesTop"><button class="accordion-button collapsed text-info" data-bs-toggle="collapse" data-bs-target="#sqlDepartmentsNoEmployeesTopBody">Find departments that have no employees</button></h2>
+        <div id="sqlDepartmentsNoEmployeesTopBody" class="accordion-collapse collapse" data-bs-parent="#accordionSeniorJava"><div class="accordion-body bg-dark text-light"><pre><code class="language-sql">SELECT d.*
+FROM department d
+LEFT JOIN employee e
+       ON e.dept_id = d.dept_id
+WHERE e.dept_id IS NULL;</code></pre><p>The <code>LEFT JOIN</code> preserves departments even when no employee matches. The null check then selects only unmatched departments. A <code>NOT EXISTS</code> query is another clear alternative.</p></div></div>
+      </div>
+      <div class="accordion-item" data-category="sql">
+        <h2 class="accordion-header" id="rowNumberRankDenseRankTop"><button class="accordion-button collapsed text-info" data-bs-toggle="collapse" data-bs-target="#rowNumberRankDenseRankTopBody">ROW_NUMBER vs RANK vs DENSE_RANK with an example</button></h2>
+        <div id="rowNumberRankDenseRankTopBody" class="accordion-collapse collapse" data-bs-parent="#accordionSeniorJava"><div class="accordion-body bg-dark text-light">
+          <p>All three are SQL window functions. Their main difference is how ties are handled when employees have equal salaries.</p>
+          <pre><code class="language-text">Employee   Salary
+Rahul      100000
+Priya       90000
+Kiran       90000
+Ajay        80000
+Sneha       70000</code></pre>
+          <h5 class="text-warning">ROW_NUMBER()</h5>
+          <p>Assigns a unique sequential number to every row, even when values tie.</p>
+          <pre><code class="language-sql">SELECT emp_name, salary,
+       ROW_NUMBER() OVER (ORDER BY salary DESC) AS row_num
+FROM employee;</code></pre>
+          <p>Results: Rahul 1, Priya 2, Kiran 3, Ajay 4, Sneha 5. For deterministic results when salaries tie, add a stable secondary key such as <code>emp_id</code> to the <code>ORDER BY</code>.</p>
+          <h5 class="text-warning">RANK()</h5>
+          <p>Equal values receive the same rank, and the next rank is skipped.</p>
+          <pre><code class="language-sql">SELECT emp_name, salary,
+       RANK() OVER (ORDER BY salary DESC) AS salary_rank
+FROM employee;</code></pre>
+          <p>Results: Rahul 1, Priya 2, Kiran 2, Ajay 4, Sneha 5. Rank 3 is skipped because two employees occupy rank 2.</p>
+          <h5 class="text-warning">DENSE_RANK()</h5>
+          <p>Equal values receive the same rank, but ranks are not skipped.</p>
+          <pre><code class="language-sql">SELECT emp_name, salary,
+       DENSE_RANK() OVER (ORDER BY salary DESC) AS salary_rank
+FROM employee;</code></pre>
+          <p>Results: Rahul 1, Priya 2, Kiran 2, Ajay 3, Sneha 4.</p>
+          <h5 class="text-warning">Quick comparison</h5>
+          <ul><li><code>ROW_NUMBER()</code>: 1, 2, 3, 4, 5; every row is unique.</li><li><code>RANK()</code>: 1, 2, 2, 4, 5; ties create gaps.</li><li><code>DENSE_RANK()</code>: 1, 2, 2, 3, 4; ties do not create gaps.</li></ul>
+          <h5 class="text-warning">When to use each</h5>
+          <ul><li>Use <code>ROW_NUMBER()</code> for exactly N rows per group or deterministic pagination.</li><li>Use <code>RANK()</code> for competition-style ranking where tied positions consume places.</li><li>Use <code>DENSE_RANK()</code> for the Nth distinct salary or top N salary levels.</li></ul>
+          <h5 class="text-warning">Department-wise ranking</h5>
+          <pre><code class="language-sql">SELECT dept_id, emp_name, salary,
+       DENSE_RANK() OVER (
+           PARTITION BY dept_id
+           ORDER BY salary DESC
+       ) AS salary_rank
+FROM employee;</code></pre>
+          <p><code>PARTITION BY</code> restarts the ranking for each department. For example, to find the second-highest distinct salary, filter rows whose <code>DENSE_RANK()</code> is 2 in a subquery or CTE.</p>
+          <blockquote class="border-start border-info border-3 ps-3">ROW_NUMBER always gives unique numbers. RANK gives equal values the same rank and skips positions after ties. DENSE_RANK gives equal values the same rank without gaps.</blockquote>
+        </div></div>
+      </div>
+      <div class="accordion-item" data-category="spring-boot">
+        <h2 class="accordion-header" id="pathVsQueryParamsTop"><button class="accordion-button collapsed text-info" data-bs-toggle="collapse" data-bs-target="#pathVsQueryParamsTopBody">What is the difference between query parameters and path parameters?</button></h2>
+        <div id="pathVsQueryParamsTopBody" class="accordion-collapse collapse" data-bs-parent="#accordionSeniorJava"><div class="accordion-body bg-dark text-light">
+          <p><strong>Path parameters identify a specific resource.</strong> Query parameters filter, search, sort or paginate a collection.</p>
+          <h5 class="text-warning">Path parameters</h5>
+          <pre><code class="language-http">GET /api/v1/employees/1001</code></pre>
+          <pre><code class="language-java">@GetMapping("/employees/{empId}")
+public ResponseEntity&lt;Employee&gt; getEmployee(
+        @PathVariable Long empId) {
+    return ResponseEntity.ok(employeeService.getEmployee(empId));
+}</code></pre>
+          <p>Here <code>1001</code> identifies the employee. Other examples are <code>/departments/10</code> and <code>/employees/1001/commissions</code>. A resource identifier is normally required.</p>
+          <h5 class="text-warning">Query parameters</h5>
+          <pre><code class="language-http">GET /api/v1/employees?deptName=Engineering&amp;age=29&amp;page=0&amp;size=10</code></pre>
+          <pre><code class="language-java">@GetMapping("/employees")
+public ResponseEntity&lt;?&gt; searchEmployees(
+        @RequestParam(required = false) String deptName,
+        @RequestParam(required = false) Integer age,
+        @RequestParam(defaultValue = "0") int page,
+        @RequestParam(defaultValue = "10") int size) {
+    return ResponseEntity.ok(
+        employeeService.search(deptName, age, page, size));
+}</code></pre>
+          <p>Query parameters are usually optional and are suitable for filters, search criteria, pagination and sorting.</p>
+          <h5 class="text-warning">Combining both</h5>
+          <pre><code class="language-http">GET /api/v1/departments/10/employees?age=29&amp;page=0&amp;size=10</code></pre>
+          <ul><li><code>10</code> is the path parameter identifying the department.</li><li><code>age=29</code> filters the employees.</li><li><code>page</code> and <code>size</code> control pagination.</li></ul>
+          <h5 class="text-warning">When to use a POST search</h5>
+          <p>For many or complex filters, use a request body rather than an extremely long query string:</p>
+          <pre><code class="language-http">POST /api/v1/employees/search?page=0&amp;size=20
+
+{
+  "empName": "Rahul",
+  "age": 29,
+  "deptName": "Engineering"
+}</code></pre>
+          <blockquote class="border-start border-info border-3 ps-3">Path parameter means “which resource?” Query parameter means “which subset or view of the resources?” The request body carries structured data being submitted.</blockquote>
+        </div></div>
+      </div>
+      <div class="accordion-item" data-category="database">
+        <h2 class="accordion-header" id="databaseShardingPartitioningTop"><button class="accordion-button collapsed text-info" data-bs-toggle="collapse" data-bs-target="#databaseShardingPartitioningTopBody">Database architecture: sharding vs partitioning with an example</button></h2>
+        <div id="databaseShardingPartitioningTopBody" class="accordion-collapse collapse" data-bs-parent="#accordionSeniorJava"><div class="accordion-body bg-dark text-light">
+          <p><strong>Partitioning</strong> divides a large table into smaller logical or physical pieces within one database instance. <strong>Sharding</strong> distributes data across multiple independent database instances or servers.</p>
+          <h5 class="text-warning">1. Partitioning: one database, multiple partitions</h5>
+          <p>For an orders table containing 100 million rows, partition by order year. The database remains one logical system, but queries can use partition pruning to scan only the relevant partition.</p>
+          <pre><code class="language-sql">CREATE TABLE orders (
+    order_id BIGINT NOT NULL,
+    order_date DATE NOT NULL,
+    amount DECIMAL(10,2),
+    PRIMARY KEY (order_id, order_date)
+)
+PARTITION BY RANGE (YEAR(order_date)) (
+    PARTITION p2024 VALUES LESS THAN (2025),
+    PARTITION p2025 VALUES LESS THAN (2026),
+    PARTITION p2026 VALUES LESS THAN (2027),
+    PARTITION p_future VALUES LESS THAN MAXVALUE
+);
+
+SELECT *
+FROM orders
+WHERE order_date &gt;= '2026-01-01'
+  AND order_date &lt; '2027-01-01';</code></pre>
+          <p>Partitioning is useful for very large tables, date-based access, archiving and maintenance. It does not remove the compute, storage or availability limit of the underlying database server.</p>
+          <h5 class="text-warning">2. Sharding: multiple database servers</h5>
+          <p>If one database cannot handle the storage or traffic for hundreds of millions of customers, distribute customers across separate database instances using a stable shard key such as <code>customerId</code>.</p>
+          <pre><code class="language-java">int shardNumber = Math.floorMod(customerId.hashCode(), 3);
+
+switch (shardNumber) {
+    case 0 -&gt; db1.save(customer);
+    case 1 -&gt; db2.save(customer);
+    case 2 -&gt; db3.save(customer);
+}</code></pre>
+          <p>The application or a shard-aware data-access layer calculates the shard for a customer lookup and sends the query to the correct database. In production, a consistent hashing or directory-based strategy can make resharding easier than a simple modulo scheme.</p>
+          <h5 class="text-warning">3. Main differences</h5>
+          <ul><li><strong>Instances:</strong> partitioning usually uses one database; sharding uses multiple databases.</li><li><strong>Goal:</strong> partitioning manages large tables; sharding provides horizontal storage and traffic scalability.</li><li><strong>Complexity:</strong> partitioning is generally simpler; sharding requires routing, resharding, operational coordination and cross-shard query handling.</li><li><strong>Transactions:</strong> cross-partition operations are usually within one database; cross-shard transactions and joins are much more complex.</li><li><strong>Failure domain:</strong> a partitioned database remains one major failure domain; shards can isolate capacity and some failures, but require failover per shard.</li></ul>
+          <h5 class="text-warning">4. Combining both</h5>
+          <p>A large system can shard customers across database servers and partition each shard's orders table by year. This combines horizontal scale with easier retention and archival.</p>
+          <blockquote class="border-start border-info border-3 ps-3">Partitioning divides a table into manageable parts within a database instance, such as orders partitioned by year. Sharding distributes data across multiple database instances, such as customers routed by customer ID. Partitioning improves table management and pruning; sharding enables horizontal scaling but adds routing and cross-shard complexity.</blockquote>
+        </div></div>
+      </div>
+      <div class="accordion-item" data-category="microservices">
+        <h2 class="accordion-header" id="outboxFiveMillionRecoveryTop"><button class="accordion-button collapsed text-info" data-bs-toggle="collapse" data-bs-target="#outboxFiveMillionRecoveryTopBody">Five million outbox records are pending, the dispatcher fails, and the scheduler fails again after 15 minutes. What do you do?</button></h2>
+        <div id="outboxFiveMillionRecoveryTopBody" class="accordion-collapse collapse" data-bs-parent="#accordionSeniorJava"><div class="accordion-body bg-dark text-light">
+          <p><strong>I would not restart the scheduler and load all five million records again.</strong> I would make the dispatcher resumable, process bounded chunks, safely reclaim interrupted work, and design for at-least-once delivery with idempotent consumers.</p>
+          <h5 class="text-warning">1. Understand the failure</h5>
+          <p>There are two important outcomes: Kafka publishing may have failed, so the record must be retried; or Kafka may have acknowledged the event while the dispatcher crashed before updating the outbox row. The second case can publish a duplicate on the next run.</p>
+          <h5 class="text-warning">2. Use resumable chunk processing</h5>
+          <ul><li>Fetch a manageable batch such as 1,000 records instead of loading five million rows into memory.</li><li>Publish the batch, wait for broker acknowledgements, mark successful records as <code>PUBLISHED</code>, and continue.</li><li>Tune batch size using database performance, Kafka throughput and consumer capacity.</li><li>Use indexed keyset pagination such as <code>ORDER BY id</code>; avoid expensive large offsets.</li></ul>
+          <h5 class="text-warning">3. Track status and processing leases</h5>
+          <p>The outbox should contain fields such as:</p>
+          <ul><li><code>id</code> and unique <code>event_id</code></li><li><code>status</code>: <code>PENDING</code>, <code>IN_PROGRESS</code>, <code>PUBLISHED</code> or <code>FAILED</code></li><li><code>retry_count</code> and <code>next_attempt_at</code></li><li><code>locked_until</code> for a processing lease</li><li><code>published_at</code> and failure details</li></ul>
+          <p>When a worker claims records, it marks them <code>IN_PROGRESS</code> with a lease. If the service crashes, the lease expires and a later scheduler run can recover those records.</p>
+          <h5 class="text-warning">4. Claim records safely</h5>
+          <pre><code class="language-sql">BEGIN;
+
+SELECT id, event_id, payload
+FROM outbox
+WHERE status = 'PENDING'
+  AND next_attempt_at &lt;= CURRENT_TIMESTAMP
+ORDER BY id
+LIMIT 1000
+FOR UPDATE SKIP LOCKED;
+
+-- Mark the selected rows IN_PROGRESS and set locked_until.
+
+COMMIT;</code></pre>
+          <p>Multiple dispatcher workers can use this approach, or an equivalent atomic claim/update mechanism, so two workers do not process the same batch. I would not keep the database transaction open while waiting for Kafka acknowledgements because that holds locks and connections too long.</p>
+          <h5 class="text-warning">5. Handle Kafka failures</h5>
+          <p>Use bounded retries with exponential backoff, for example 1, 2, 4 and 8 minutes. If Kafka is unavailable, use a circuit breaker to stop hammering it, leave eligible events pending, and alert operations. For a permanently invalid or poison event, exhaust the retry policy, mark it <code>FAILED</code> with the reason, and isolate it for investigation and controlled replay.</p>
+          <h5 class="text-warning">6. Handle duplicate publication</h5>
+          <p>The database update and Kafka publication are separate systems, so a simple database transaction cannot guarantee exactly-once delivery:</p>
+          <ol><li>Publish event <code>E101</code>.</li><li>Kafka acknowledges it.</li><li>The dispatcher crashes before marking the row <code>PUBLISHED</code>.</li><li>The next run publishes <code>E101</code> again.</li></ol>
+          <p>Put a unique <code>event_id</code> in every message and implement consumer idempotency with an Inbox table. Insert the event ID with a unique constraint and perform that insert plus the business update in one database transaction. Duplicate deliveries then produce no duplicate business effect.</p>
+          <h5 class="text-warning">7. If the service fails every 15 minutes</h5>
+          <p>I would investigate whether Kafka is unavailable, one payload is malformed, the database query is slow, the batch is too large, the service runs out of memory, multiple schedulers claim the same rows, or Kafka is throttling or rejecting messages. I would inspect pending count, oldest pending age, retry count, publish failure rate, throughput, batch duration, heap, database locks and Kafka producer latency.</p>
+          <p>After fixing the underlying issue, I would gradually increase worker capacity and publishing rate while monitoring database and Kafka health. If incoming outbox rate exceeds publishing throughput, the backlog will continue to grow and must be capacity-planned.</p>
+          <h5 class="text-warning">Interview-ready answer</h5>
+          <blockquote class="border-start border-info border-3 ps-3">I would not reload five million records on every scheduler run. I would process indexed, bounded chunks and atomically claim them using row locking or leases. Records move through PENDING, IN_PROGRESS and PUBLISHED states; expired leases are recoverable. Kafka failures use exponential backoff and a circuit breaker, while poison events move to FAILED for investigation. Because the dispatcher can crash after Kafka acknowledges but before the database update, duplicate publication is possible, so every event gets a unique ID and consumers use an Inbox table and idempotent business transaction. I would monitor backlog age, throughput and retry failures, then drain the backlog gradually after Kafka and the root cause are healthy.</blockquote>
+        </div></div>
+      </div>
+      <div class="accordion-item" data-category="spring-boot">
+        <h2 class="accordion-header" id="secureActuatorEndpointsTop"><button class="accordion-button collapsed text-info" data-bs-toggle="collapse" data-bs-target="#secureActuatorEndpointsTopBody">How do you secure Spring Boot Actuator endpoints?</button></h2>
+        <div id="secureActuatorEndpointsTopBody" class="accordion-collapse collapse" data-bs-parent="#accordionSeniorJava"><div class="accordion-body bg-dark text-light">
+          <p>In production, secure Actuator using four layers: restricted endpoint exposure, Spring Security authorization, a separate management port, and network-level restrictions.</p>
+          <h5 class="text-warning">1. Expose only required endpoints</h5>
+          <pre><code class="language-yaml">management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus</code></pre>
+          <p>Avoid exposing <code>*</code> in production. Endpoints such as <code>/env</code>, <code>/heapdump</code>, <code>/configprops</code> and <code>/beans</code> can reveal sensitive information.</p>
+          <h5 class="text-warning">2. Secure Actuator with Spring Security</h5>
+          <pre><code class="language-java">@Configuration
+@EnableWebSecurity
+public class ActuatorSecurityConfig {
+    @Bean
+    @Order(1)
+    SecurityFilterChain actuatorSecurity(HttpSecurity http)
+            throws Exception {
+        http
+            .securityMatcher(EndpointRequest.toAnyEndpoint())
+            .authorizeHttpRequests(auth -&gt; auth
+                .anyRequest().hasRole("ACTUATOR_ADMIN"))
+            .httpBasic(Customizer.withDefaults());
+        return http.build();
+    }
+}</code></pre>
+          <p><code>EndpointRequest.toAnyEndpoint()</code> matches Actuator endpoints, and <code>hasRole("ACTUATOR_ADMIN")</code> restricts access to the appropriate role. HTTP Basic is shown for a dedicated monitoring identity; JWT/OAuth2 can be used when supported by the monitoring infrastructure.</p>
+          <p>Once a custom <code>SecurityFilterChain</code> is defined, Spring Boot's default security auto-configuration backs off. Configure a separate chain for normal application APIs:</p>
+          <pre><code class="language-java">@Bean
+@Order(2)
+SecurityFilterChain applicationSecurity(HttpSecurity http)
+        throws Exception {
+    http
+        .authorizeHttpRequests(auth -&gt; auth
+            .requestMatchers("/api/public/**").permitAll()
+            .anyRequest().authenticated())
+        .oauth2ResourceServer(oauth -&gt;
+            oauth.jwt(Customizer.withDefaults()));
+    return http.build();
+}</code></pre>
+          <h5 class="text-warning">3. Use a separate management port</h5>
+          <pre><code class="language-yaml">server:
+  port: 8080
+
+management:
+  server:
+    port: 9091
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      show-details: never</code></pre>
+          <p>The separate port isolates management traffic, but does not automatically make it private. Firewall rules, Kubernetes NetworkPolicies or cloud security groups must allow port 9091 only from Prometheus and authorized operations networks.</p>
+          <h5 class="text-warning">4. Authentication and authorization</h5>
+          <ul><li><code>permitAll()</code> allows unauthenticated access.</li><li><code>authenticated()</code> requires an authenticated client.</li><li><code>hasRole("ACTUATOR_ADMIN")</code> requires the monitoring role.</li><li>With JWT authentication, the client sends <code>Authorization: Bearer &lt;JWT_TOKEN&gt;</code>; Spring validates the token and its role.</li><li>Use dedicated monitoring credentials or service identities, not a developer's personal token.</li></ul>
+          <h5 class="text-warning">5. Prometheus access</h5>
+          <p>Prometheus periodically scrapes <code>http://service:9091/actuator/prometheus</code> using its dedicated monitoring credentials when authentication is enabled. Grafana reads the collected metrics from Prometheus.</p>
+          <h5 class="text-warning">Recommended production layers</h5>
+          <ul><li><strong>Business APIs:</strong> OAuth2/JWT.</li><li><strong>Actuator:</strong> separate management port.</li><li><strong>Authorization:</strong> least-privilege monitoring role.</li><li><strong>Network:</strong> private network and firewall allowlist.</li><li><strong>Encryption:</strong> HTTPS or mutual TLS.</li><li><strong>Monitoring:</strong> Prometheus and Grafana.</li></ul>
+          <blockquote class="border-start border-info border-3 ps-3">In production, I prefer isolating Actuator on a separate management port, exposing only necessary endpoints, securing them through Spring Security with dedicated monitoring credentials, and restricting access at the network level. Prometheus scrapes this protected management interface, and Grafana visualizes the metrics.</blockquote>
+        </div></div>
+      </div>
+      <div class="accordion-item" data-category="microservices">
+        <h2 class="accordion-header" id="circuitBreakerMonitoringTop"><button class="accordion-button collapsed text-info" data-bs-toggle="collapse" data-bs-target="#circuitBreakerMonitoringTopBody">Where can we monitor whether a circuit breaker is open or closed?</button></h2>
+        <div id="circuitBreakerMonitoringTopBody" class="accordion-collapse collapse" data-bs-parent="#accordionSeniorJava"><div class="accordion-body bg-dark text-light">
+          <p>For a Spring Boot service using Resilience4j, monitor circuit breakers through <strong>Spring Boot Actuator</strong>, <strong>Micrometer and Prometheus</strong>, and <strong>Grafana</strong>.</p>
+          <h5 class="text-warning">Dependencies</h5>
+          <pre><code class="language-xml">&lt;dependency&gt;
+    &lt;groupId&gt;org.springframework.boot&lt;/groupId&gt;
+    &lt;artifactId&gt;spring-boot-starter-actuator&lt;/artifactId&gt;
+&lt;/dependency&gt;
+&lt;dependency&gt;
+    &lt;groupId&gt;io.github.resilience4j&lt;/groupId&gt;
+    &lt;artifactId&gt;resilience4j-spring-boot3&lt;/artifactId&gt;
+&lt;/dependency&gt;
+&lt;dependency&gt;
+    &lt;groupId&gt;io.micrometer&lt;/groupId&gt;
+    &lt;artifactId&gt;micrometer-registry-prometheus&lt;/artifactId&gt;
+&lt;/dependency&gt;</code></pre>
+          <h5 class="text-warning">Actuator configuration</h5>
+          <pre><code class="language-yaml">management:
+  endpoints:
+    web:
+      exposure:
+        include: health,metrics,prometheus
+  endpoint:
+    health:
+      show-details: always
+  health:
+    circuitbreakers:
+      enabled: true</code></pre>
+          <h5 class="text-warning">Where to check</h5>
+          <ul><li><code>/actuator/health</code> exposes health information when circuit-breaker health indicators are enabled. The exact component path can vary by Spring Boot and Resilience4j versions.</li><li><code>/actuator/prometheus</code> exposes metrics for Prometheus to scrape, including circuit-breaker state, calls, failure rate and not-permitted calls.</li><li>Grafana dashboards visualize the current state, failure and slow-call rates, rejected calls, and transitions to <code>OPEN</code>.</li></ul>
+          <p>State metrics may be represented as labelled numeric time series rather than the literal text <code>OPEN</code> or <code>CLOSED</code>; use the metric labels and the Resilience4j/Micrometer version documentation when building dashboards.</p>
+          <h5 class="text-warning">Inspecting state in Java</h5>
+          <pre><code class="language-java">@Autowired
+private CircuitBreakerRegistry registry;
+
+public CircuitBreaker.State currentState() {
+    return registry.circuitBreaker("paymentService").getState();
+}
+
+public void listen(CircuitBreaker cb) {
+    cb.getEventPublisher().onStateTransition(event -&gt;
+        log.warn("Circuit transition: {}", event.getStateTransition()));
+}</code></pre>
+          <h5 class="text-warning">Responsibilities</h5>
+          <ul><li><strong>Actuator:</strong> exposes health and metrics endpoints.</li><li><strong>Prometheus:</strong> collects and stores time-series metrics.</li><li><strong>Grafana:</strong> visualizes dashboards and raises alerts.</li></ul>
+          <p>Alert on a transition to <code>OPEN</code>, sustained high failure or slow-call rate, and a high count of not-permitted calls. Protect Actuator endpoints with authentication and network restrictions; do not expose them publicly without controls.</p>
+          <blockquote class="border-start border-info border-3 ps-3">I would expose Resilience4j metrics through Actuator and Micrometer, let Prometheus scrape them, and use Grafana for dashboards and alerts. I can also inspect the state with CircuitBreakerRegistry or subscribe to state-transition events in application code.</blockquote>
+        </div></div>
+      </div>
       <div class="accordion-item" data-category="devops">
         <h2 class="accordion-header" id="vulnerabilityTestingToolsTop"><button class="accordion-button collapsed text-info" data-bs-toggle="collapse" data-bs-target="#vulnerabilityTestingToolsTopBody">What tools do we use for Vulnerability Testing?</button></h2>
         <div id="vulnerabilityTestingToolsTopBody" class="accordion-collapse collapse" data-bs-parent="#accordionSeniorJava"><div class="accordion-body bg-dark text-light">
