@@ -2,6 +2,7 @@ package com.continuous.p2026;
 
 import com.continuous.practice.Employee;
 import com.continuous.practice.EmployeeDatasource;
+import jakarta.validation.constraints.NotBlank;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -214,6 +215,133 @@ public class StreamsOctober2026Test {
                 .stream().filter(integerLongEntry -> integerLongEntry.getValue()>1)
                 .map(Map.Entry::getKey)
                 .collect(Collectors.toSet());
+        // Using Java Streams, find the second-highest distinct salary in each department and return: Map<String, Double>
+        Map<String, OptionalDouble> collect29 = employees.stream()
+                .collect(Collectors.groupingBy(Employee::getDepartment, Collectors.collectingAndThen(Collectors.toList(), (listss) ->
+                listss
+                        .stream()
+                        .sorted(Comparator.comparing(Employee::getSalary).reversed())
+                        .mapToDouble(Employee::getSalary)
+                        .distinct()
+                        .skip(1)
+                        .findFirst())));
+
+        employees.stream()
+                .collect(Collectors.groupingBy(Employee::getDepartment, Collectors.collectingAndThen(Collectors.toList(), (listss) ->
+                        listss
+                                .stream()
+                                .sorted(Comparator.comparing(Employee::getSalary).reversed())
+                                .distinct()
+                                .map(Employee::getName)
+                                .skip(1)
+                                .findFirst())));
+
+        // Find the department having the highest average salary. Return the department name and average salary using Java Streams.
+
+        Map<String, Double> result45 =
+                employees.stream()
+                        .collect(Collectors.groupingBy(
+                                Employee::getDepartment,
+                                Collectors.averagingDouble(Employee::getSalary)
+                        ))
+                        .entrySet()
+                        .stream()
+                        .collect(Collectors.collectingAndThen(
+                                Collectors.toList(),
+                                entries -> {
+                                    double maxAvg = entries.stream()
+                                            .mapToDouble(Map.Entry::getValue)
+                                            .max()
+                                            .orElseThrow();
+
+                                    return entries.stream()
+                                            .filter(e -> Double.compare(
+                                                    e.getValue(), maxAvg) == 0)
+                                            .collect(Collectors.toMap(
+                                                    Map.Entry::getKey,
+                                                    Map.Entry::getValue
+                                            ));
+                                }
+                        ));
+
+        //Find the first non-repeating character in a String using Java 8 Streams.
+        Optional<Character> first2 = str.chars().mapToObj((c -> (char) c))
+                .collect(Collectors.groupingBy(Function.identity(), LinkedHashMap::new, Collectors.counting()))
+                .entrySet()
+                .stream()
+                .filter(e -> e.getValue() == 1)
+                .map(Map.Entry::getKey)
+                .findFirst();
+
+        // Find the frequency of each word while preserving insertion order.
+        String input = "java spring java kafka spring java";
+        String[] s1 = input.split(" ");
+        Map<String, Long> collect30 = Arrays.stream(s1).collect(Collectors.groupingBy(String::valueOf, Collectors.counting()));
+        LinkedHashMap<String, Long> collect31 = Arrays.stream(s1).collect(Collectors.groupingBy(Function.identity(), LinkedHashMap::new, Collectors.counting()));
+
+        // Using Java 8 Streams, return the duplicate elements:
+        Set<Integer> collect32 = numbers.stream().filter(integer -> Collections.frequency(numbers, integer) > 1).collect(Collectors.toSet());
+        Set<Integer> duplicates =
+                numbers.stream()
+                        .collect(Collectors.groupingBy(
+                                Function.identity(),
+                                Collectors.counting()
+                        ))
+                        .entrySet()
+                        .stream()
+                        .filter(e -> e.getValue() > 1)
+                        .map(Map.Entry::getKey)
+                        .collect(Collectors.toSet());
+
+//        Extracted Coding Question – Employee Grouping by Department and Salary
+//        You are given a list of Employee objects containing the following fields:
+//        - employeeId
+//                - departmentId
+//                - employeeName
+//                - salary
+//        Requirement:
+//
+//        Using Java 8 Streams, group employees by their department ID. Within each department, divide employees into two groups based on their salary:
+//        1. GREATER_THAN_5000 – Employees whose salary is greater than ₹5,000.
+//        2. LESS_THAN_5000 – Employees whose salary is less than ₹5,000.
+//        The values inside each group should contain the employee names.
+//        Expected return type
+//        Map<String, Map<String, List<String>>>
+//
+//
+//        Expected output structure
+//        For example:
+//        {
+//            "IT": {
+//            "GREATER_THAN_5000": ["Hari", "Raju"],
+//            "LESS_THAN_5000": ["John", "Sai"]
+//        },
+//            "HR": {
+//            "GREATER_THAN_5000": ["Kumar"],
+//            "LESS_THAN_5000": ["Ram"]
+//        }
+//        }
+
+        Map<String, Map<String, List<String>>> collect33 = employees.stream()
+                .collect(Collectors.groupingBy(Employee::getDepartment,
+                        Collectors.groupingBy(employee1 -> employee1.getSalary() > 5000 ? "GREATER_THAN_5000" : "LESS_THAN_5000",
+                                Collectors.mapping(Employee::getName, Collectors.toList()))));
+
+        // Find employees with salary greater than department average.
+
+        Map<String, Double> avgSalary =
+                employees.stream()
+                        .collect(Collectors.groupingBy(
+                                Employee::getDepartment,
+                                Collectors.averagingDouble(Employee::getSalary)
+                        ));
+
+        List<Employee> result4665 =
+                employees.stream()
+                        .filter(e -> e.getSalary() >
+                                avgSalary.get(e.getDepartment()))
+                        .collect(Collectors.toList());
+
 //        How do you find elements occurring exactly once?
 //        How do you find elements occurring more than once?
 //                How do you find the first duplicate?

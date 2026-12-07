@@ -222,6 +222,120 @@
         onkeyup="searchQuestions()" />
     </div>
     <div class="accordion" id="accordionSeniorJava">
+      <div class="accordion-item" data-category="java">
+        <h2 class="accordion-header" id="employeeHashMapKeyProblemsTop"><button class="accordion-button collapsed text-info" data-bs-toggle="collapse" data-bs-target="#employeeHashMapKeyProblemsTopBody">What problems can occur if Employee is used as a HashMap key?</button></h2>
+        <div id="employeeHashMapKeyProblemsTopBody" class="accordion-collapse collapse" data-bs-parent="#accordionSeniorJava"><div class="accordion-body bg-dark text-light">
+          <p>The main risk is using a mutable object whose fields participate in <code>equals()</code> and <code>hashCode()</code> as the key.</p>
+          <h5 class="text-warning">1. Mutable key problem</h5>
+          <pre><code class="language-java">class Employee {
+    private Long id;
+    private String name;
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(id);
+    }
+
+    @Override
+    public boolean equals(Object obj) {
+        if (this == obj) return true;
+        if (!(obj instanceof Employee other)) return false;
+        return Objects.equals(id, other.id);
+    }
+}
+
+Employee employee = new Employee(101L, "Hari");
+Map&lt;Employee, Long&gt; map = new HashMap&lt;&gt;();
+
+map.put(employee, employee.getId());
+employee.setId(102L);
+
+map.get(employee); // May return null</code></pre>
+          <p>When the ID changes, the hash code can change. The entry remains in the bucket selected by the old hash, while a later lookup searches using the new hash and may not find it. The map can still contain the entry even though it is effectively unreachable through normal lookup.</p>
+          <h5 class="text-warning">2. Equality and duplicate identity</h5>
+          <p>If <code>equals()</code> and <code>hashCode()</code> use employee ID, two separate Employee objects with the same ID represent the same logical key and the later value replaces the earlier one. If they do not override these methods, object identity is used and duplicate logical employees can be stored.</p>
+          <h5 class="text-warning">3. Other concerns</h5>
+          <ul><li>A large Employee object can make equality expensive if many fields are compared.</li><li>The map keeps key objects strongly reachable while entries remain, which can retain more data than necessary.</li><li>Poor hash functions can create collisions and degrade lookup performance.</li><li>Changing any field used by equality or hashing while the object is a key is unsafe.</li></ul>
+          <h5 class="text-warning">4. Preferred design</h5>
+          <p>Use an immutable, unique employee identifier as the key:</p>
+          <pre><code class="language-java">Map&lt;Long, Employee&gt; employeeMap = employees.stream()
+    .collect(Collectors.toMap(
+        Employee::getId,
+        Function.identity()
+    ));</code></pre>
+          <blockquote class="border-start border-info border-3 ps-3">Using a mutable Employee as a HashMap key can make the entry unfindable if fields used by equals or hashCode change. It can also cause duplicate or unintended replacement behavior. I prefer an immutable employee ID as the key and treat fields used in equality and hashing as immutable.</blockquote>
+        </div></div>
+      </div>
+      <div class="accordion-item" data-category="kafka">
+        <h2 class="accordion-header" id="slowKafkaConsumerDiagnosisTop"><button class="accordion-button collapsed text-info" data-bs-toggle="collapse" data-bs-target="#slowKafkaConsumerDiagnosisTopBody">If your Kafka consumer is slow, how do you identify the exact issue?</button></h2>
+        <div id="slowKafkaConsumerDiagnosisTopBody" class="accordion-collapse collapse" data-bs-parent="#accordionSeniorJava"><div class="accordion-body bg-dark text-light">
+          <p>I would not immediately increase consumer instances. First I would identify where the processing delay occurs: Kafka lag, consumer application performance, database performance, downstream latency, or partition and broker health.</p>
+          <h5 class="text-warning">1. Check consumer lag</h5>
+          <p>Consumer lag is the difference between the latest partition offset and the consumer's committed offset. A continuously increasing lag means processing is slower than arrival, although a sudden producer traffic spike can also create lag.</p>
+          <pre><code class="language-bash">kafka-consumer-groups.sh \
+  --bootstrap-server localhost:9092 \
+  --describe \
+  --group commission-consumer-group</code></pre>
+          <p>Check <code>CURRENT-OFFSET</code>, <code>LOG-END-OFFSET</code>, <code>LAG</code>, partition assignment, and whether lag is increasing or decreasing.</p>
+          <h5 class="text-warning">2. Measure consumer processing</h5>
+          <pre><code class="language-java">@KafkaListener(topics = "commission-topic")
+public void consume(CommissionEvent event) {
+    long start = System.nanoTime();
+    commissionService.process(event);
+    long elapsedMs = (System.nanoTime() - start) / 1_000_000;
+    processingTimer.record(elapsedMs, TimeUnit.MILLISECONDS);
+}</code></pre>
+          <p>In production I would use Micrometer timers rather than only log statements. Measure messages per second, average and p95/p99 processing time, exception and retry rates, CPU, heap, GC and thread-pool utilization.</p>
+          <h5 class="text-warning">3. Check database performance</h5>
+          <p>If each message updates a database, a slow query or exhausted connection pool can be the bottleneck. Check slow SQL, missing indexes, N+1 queries, connection acquisition time, lock contention, deadlocks, database CPU and I/O.</p>
+          <p>For HikariCP, monitor <code>hikaricp.connections.active</code>, <code>idle</code>, <code>pending</code> and <code>max</code>. Increasing pending connections means consumers may be waiting for database capacity.</p>
+          <h5 class="text-warning">4. Check downstream APIs</h5>
+          <p>If processing calls a notification, report or payment service, inspect response time, connection and read timeouts, HTTP pool exhaustion, retry frequency, circuit-breaker state and network latency. Use Micrometer Tracing and OpenTelemetry to identify which span consumes the time.</p>
+          <pre><code class="language-text">Kafka poll:          10 ms
+Application logic:   50 ms
+Database operation: 400 ms
+Downstream API:      20 ms
+Total:              480 ms</code></pre>
+          <p>These numbers are illustrative; tracing and timers should provide the actual breakdown.</p>
+          <h5 class="text-warning">5. Check partitions and assignments</h5>
+          <p>If a topic has three partitions and the group has five consumers, only three consumers can actively consume; two are idle. Also check partition-level lag, uneven message distribution, frequent rebalances, broker request latency, under-replicated partitions and partition-key skew.</p>
+          <h5 class="text-warning">Remediation after finding the bottleneck</h5>
+          <ul><li>Slow SQL: add appropriate indexes, optimize queries and batch database work.</li><li>Connection pool exhausted: investigate leaks and tune the pool according to database capacity.</li><li>Slow downstream API: configure timeouts, bounded concurrency and a circuit breaker.</li><li>CPU-heavy processing: optimize code or add compute capacity.</li><li>Frequent GC: profile allocations and heap behavior.</li><li>Too few partitions: increase partitions where ordering and key distribution permit.</li><li>Uneven partition load: review the partition key.</li><li>Frequent rebalances: investigate poll interval, processing duration and group stability.</li></ul>
+          <p>Increasing consumers alone will not help when partition count is fixed or the database is already saturated. I would validate the fix by confirming higher throughput and decreasing consumer lag.</p>
+          <h5 class="text-warning">Tools</h5>
+          <ul><li>Kafka CLI or Kafka UI for lag and partition distribution.</li><li>Spring Boot Actuator and Micrometer for application metrics.</li><li>Prometheus and Grafana for storage, dashboards and alerts.</li><li>Splunk or ELK for logs.</li><li>OpenTelemetry for distributed tracing.</li><li>Java Flight Recorder for JVM profiling.</li></ul>
+          <blockquote class="border-start border-info border-3 ps-3">I would start with consumer-group lag, then measure processing latency and throughput. I would trace the complete flow through application logic, database and downstream APIs, while checking pool utilization and retries. Finally I would inspect partition distribution and rebalances. I would scale consumers only if partition capacity and downstream systems allow it, then verify that throughput improves and lag falls.</blockquote>
+        </div></div>
+      </div>
+      <div class="accordion-item" data-category="java">
+        <h2 class="accordion-header" id="virtualThreadLimitationsTop"><button class="accordion-button collapsed text-info" data-bs-toggle="collapse" data-bs-target="#virtualThreadLimitationsTopBody">What are the limitations of Java Virtual Threads?</button></h2>
+        <div id="virtualThreadLimitationsTopBody" class="accordion-collapse collapse" data-bs-parent="#accordionSeniorJava"><div class="accordion-body bg-dark text-light">
+          <p>Virtual threads are lightweight threads designed for high-concurrency blocking I/O. They improve scalability for waiting tasks, but they do not remove CPU, database, network or downstream capacity limits.</p>
+          <h5 class="text-warning">1. They do not make CPU-bound work faster</h5>
+          <p>Virtual threads still run on a limited number of carrier platform threads. CPU-heavy algorithms cannot execute faster simply by creating more virtual threads. Use efficient algorithms and appropriate CPU parallelism instead of creating unlimited concurrent work.</p>
+          <h5 class="text-warning">2. Pinning can reduce scalability</h5>
+          <p>A virtual thread can pin its carrier while entering certain synchronized or native sections. Long blocking work inside such sections can occupy carrier threads and reduce the expected benefit.</p>
+          <pre><code class="language-java">synchronized (lock) {
+    // Avoid long blocking I/O here when using virtual threads.
+    callRemoteService();
+}</code></pre>
+          <p>Keep synchronized sections short. Where appropriate, use <code>ReentrantLock</code>, upgrade the JDK when relevant, and use JFR or thread diagnostics to identify pinning.</p>
+          <h5 class="text-warning">3. They do not increase downstream capacity</h5>
+          <p>Thousands of virtual threads can still overwhelm a database, HTTP connection pool, Kafka broker or external API. Apply bounded concurrency, rate limits, timeouts, bulkheads and backpressure.</p>
+          <pre><code class="language-java">try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+    // Still limit calls to the database or remote API with a semaphore.
+}</code></pre>
+          <h5 class="text-warning">4. ThreadLocal and memory usage still matter</h5>
+          <p>Virtual threads are cheap, not free. Creating millions of them or storing large objects in <code>ThreadLocal</code> can consume significant memory. Avoid large thread-local state and always clean request context. Prefer scoped, explicit context where suitable.</p>
+          <h5 class="text-warning">5. Existing code may assume platform threads</h5>
+          <p>Some libraries, native integrations, thread-affine resources or blocking patterns may not behave as expected. Test JDBC drivers, HTTP clients, tracing, security context propagation and framework integrations on the target JDK.</p>
+          <h5 class="text-warning">6. They are not a replacement for asynchronous composition</h5>
+          <p>Virtual threads make synchronous blocking code easier to write, but they do not automatically provide retries, cancellation, deadlines, circuit breakers or structured error handling. Those policies still need to be designed.</p>
+          <h5 class="text-warning">7. Production considerations</h5>
+          <ul><li>Use <code>Executors.newVirtualThreadPerTaskExecutor()</code> for per-task execution, not an unbounded business queue.</li><li>Set connection and read timeouts on every remote call.</li><li>Monitor active tasks, queueing, carrier utilization, latency, memory, downstream pools and rejected work.</li><li>Do not use virtual threads to hide a slow query, a connection leak or an unbounded request rate.</li><li>Load-test with realistic concurrency before changing production defaults.</li></ul>
+          <blockquote class="border-start border-info border-3 ps-3">Virtual threads are excellent for many concurrent blocking I/O tasks, but they do not make CPU work faster or increase database and downstream capacity. I would watch for pinning, excessive ThreadLocal state, library compatibility and resource exhaustion, and enforce timeouts and concurrency limits.</blockquote>
+        </div></div>
+      </div>
       <div class="accordion-item" data-category="sql">
         <h2 class="accordion-header" id="sqlSecondHighestSalaryTop"><button class="accordion-button collapsed text-info" data-bs-toggle="collapse" data-bs-target="#sqlSecondHighestSalaryTopBody">Find the second-highest salary</button></h2>
         <div id="sqlSecondHighestSalaryTopBody" class="accordion-collapse collapse" data-bs-parent="#accordionSeniorJava"><div class="accordion-body bg-dark text-light"><pre><code class="language-sql">SELECT DISTINCT salary

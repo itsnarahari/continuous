@@ -1,0 +1,132 @@
+Altimetric TP2 – All Interview Questions
+I extracted the questions from your Altimetric TP2 transcript and organized them by topic. I have included the follow-up questions as well, rather than just the main questions.
+1. Project and Agile methodology
+1. You are working as a developer, correct?
+2. How do requirements come into your project?
+3. Which development methodology do you follow: Agile or something else?
+4. Can you explain one end-to-end flow from your project?
+5. How does the frontend send a request to your service, and how does your service process and respond to it?
+2. Spring Security, JWT and authentication
+6. How are you handling authentication and authorization in your project?
+7. Where exactly do you perform JWT validation?
+8. Is JWT validation performed by every microservice independently?
+9. Is it better for every service to perform its own authentication?
+10. Are you currently using an API Gateway, or are you just proposing that as an ideal solution?
+11. Is your API Gateway a separate component, or is it built using a Spring Boot service?
+12. How do you configure authentication and authorization at the API Gateway?
+3. API Gateway and resilience patterns
+13. Why would you use a circuit breaker at the API Gateway?
+14. Should business logic be implemented inside the API Gateway?
+15. Suppose a downstream service responds very slowly. What fallback strategy would you implement?
+16. When would you use cached data as a fallback?
+17. When would you use asynchronous processing instead of waiting for a downstream service?
+4. API performance and optimization
+18. Suppose an API calls seven to ten downstream services and must respond within five seconds, but it takes ten seconds. What could be the possible causes?
+19. How would you identify exactly where the performance bottleneck is?
+20. What precautions would you take before developing such an API?
+21. How would you optimize multiple independent downstream calls?
+22. How would you use CompletableFuture to execute independent calls concurrently?
+23. How would you handle timeouts, retries, circuit breakers and bulkheads?
+24. How would you reduce unnecessary database calls and response payload size?
+5. JPA and Hibernate
+25. You mentioned JPA fetch plans. How would you check and improve them?
+26. How would you identify an N+1 query problem?
+27. How would you optimize entity relationships and fetching?
+28. Would you change the fetch type depending on the requirement?
+29. Can we update data using JPA?
+30. What are the different ways to update an entity using JPA?
+31. What is dirty checking?
+32. When would you use @Modifying with a custom update query?
+33. Why might you need to clear or refresh the persistence context after a bulk update?
+34. What is optimistic locking?
+35. Why do we need optimistic locking?
+36. How would you implement optimistic locking in JPA?
+37. What is the purpose of the @Version annotation?
+38. What happens when two transactions try to update the same row?
+39. What is pessimistic locking?
+40. What is the difference between optimistic and pessimistic locking?
+6. Java 17 features
+41. Which Java version are you currently using?
+42. What features does Java 17 offer?
+43. What is the purpose of records?
+44. Why would you use records in a project?
+45. Have you used sealed classes in your current project?
+46. What is the purpose of sealed classes?
+7. Functional interfaces and Java Streams
+47. What is a functional interface?
+48. Which functional interfaces do you use regularly?
+49. Which functional interfaces are used in Java Streams, and in which operations?
+50. Which functional interface is used with filter()?
+51. Which functional interface is used with map()?
+52. Which functional interface is used with forEach()?
+53. Which functional interface is used with sorted()?
+54. Which functional interface is used with Stream.generate()?
+55. Can you add another method to a functional interface?
+56. What happens if you add a second abstract method?
+57. What happens if you use @FunctionalInterface and declare multiple abstract methods?
+58. Can an interface without @FunctionalInterface contain multiple abstract methods?
+8. Java Streams coding question
+59. Suppose you have a list of employees. How would you find the number of male and female employees whose salaries are greater than ₹50,000?
+
+Expected concept: filter() + Collectors.groupingBy() + Collectors.counting().
+
+Your approach was:
+Map<String, Long> countByGender = employees.stream()
+    .filter(employee -> employee.getSalary() > 50_000)
+    .collect(Collectors.groupingBy(
+        Employee::getGender,
+        Collectors.counting()
+    ));
+
+
+9. Request validation and exception handling
+60. Suppose users send invalid employee data. For example, the gender field should contain only Male or Female, but users send some other value. How would you prevent these requests?
+61. How would you implement request validation?
+62. Would you use an enum or a String for the gender field?
+63. Which Bean Validation annotations would you use?
+64. How would you handle validation failures globally?
+65. What HTTP status code would you return for invalid input?
+66. Should validation happen only at the controller layer, or also at the service and database layers?
+10. CI/CD and deployment
+67. How does deployment happen in your current project?
+68. Can you explain your CI/CD pipeline?
+69. What happens after a developer commits code?
+70. How are Maven builds and unit tests executed?
+71. Where does SonarQube fit into your pipeline?
+72. How is the Docker image built and deployed?
+73. Which deployment strategies have you used?
+74. What is rolling deployment?
+75. What is blue-green deployment?
+11. AWS and CloudWatch
+76. Which AWS services are you using in your project?
+77. Are you using CloudWatch?
+78. How do you create alerts in CloudWatch?
+79. Which metrics do you monitor?
+80. How do you configure alarm thresholds and evaluation periods?
+81. Can CloudWatch trigger automated recovery or scaling actions?
+12. Scaling and ECS
+82. What types of scaling do you know?
+83. What is horizontal scaling?
+84. What is vertical scaling?
+85. When would you use horizontal scaling?
+86. When would you use vertical scaling?
+87. How would you perform horizontal scaling for ECS?
+88. When a CloudWatch alarm is triggered, how would you automatically increase the ECS task count?
+89. How does ECS register newly created tasks with the load balancer?
+13. DSA coding question – Merge meeting intervals
+90. Given multiple meeting intervals, how would you identify continuous busy periods and free-time gaps?
+91. If meetings are [1,3] and [2,6], how would you merge them?
+92. If one meeting ends at 10 and another starts at 10, should they be treated as continuous?
+93. How would you sort the intervals?
+94. How would you maintain the current start and end times?
+95. When would you add an interval to the result?
+96. What would be the final output for the given intervals?
+Input:
+[[1,3], [2,6], [8,10], [10,12]]
+
+
+Expected output:
+[[1,6], [8,12]]
+
+
+Expected concepts: Sorting, interval merging, Math.max(), ArrayList, iteration and complexity analysis.

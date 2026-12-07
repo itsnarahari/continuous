@@ -1,5 +1,8 @@
 package com.test2;// Online Java Compiler (Editor)
 // Write and run Java online using this editor.
+import com.continuous.practice.Employee;
+import com.continuous.practice.EmployeeDatasource;
+
 import java.util.*;
 import java.util.function.BinaryOperator;
 import java.util.function.Function;
@@ -38,8 +41,26 @@ class Main2 {
 //
 //        System.out.println("uniq "+ uniq);
 
+//
+//        employee list
+//
+//        dept, id, name, salary
+//
+//        Map<dept, <Map<String, EmployeeDetails>>
+//
+//
+//        {"GREATER_THAN_5000":["Hari", "Babu"],
+//            LESS_THAN_5000: ["Kiran",
 
-    }
+        List<Employee> employees =  EmployeeDatasource.getEmployees();
+                Map<String, Map<String, List<String>>> results = employees.stream()
+                .collect(Collectors.groupingBy(Employee::getDepartment,
+                Collectors.groupingBy(e->e.getSalary()>5000? "GREATER_THAN_5000":"LESS_THAN_5000",
+                Collectors.mapping(Employee::getName, Collectors.toList()))));
+
+        System.out.println(results);
+
+        }
 }
 
 record Item(String name, String category, double price){}
