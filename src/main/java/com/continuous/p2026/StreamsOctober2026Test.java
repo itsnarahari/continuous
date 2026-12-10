@@ -84,7 +84,7 @@ public class StreamsOctober2026Test {
                 .sorted(Comparator.comparingDouble(Employee::getSalary).reversed()).skip(1).findFirst().orElse(null))));
         System.out.println(collect7);
 //        How do you sort employees by department and then salary descending?
-        Stream<Employee> sorted = employees.stream().sorted(Comparator.comparing(Employee::getDepartment).thenComparing(Employee::getSalary));
+        Stream<Employee> sorted = employees.stream().sorted(Comparator.comparing(Employee::getDepartment).thenComparing(Employee::getSalary).reversed());
         System.out.println(sorted);
 //        How do you group employees by department and calculate average salary?
         Map<String, Double> collect8 = employees.stream().collect(Collectors.groupingBy(Employee::getDepartment, Collectors.averagingDouble(Employee::getSalary)));
@@ -137,10 +137,13 @@ public class StreamsOctober2026Test {
 //      How do you find the second-highest number in a list?
         Optional<Integer> first1 = numbers.stream().sorted(Comparator.comparing(Integer::intValue).reversed()).skip(1).limit(1).findFirst();
 //        How do you remove duplicates and sort numbers in descending order?
-        List<Integer> list1 = numbers.stream().filter(integer -> Collections.frequency(numbers, integer) == 1).sorted(Comparator.comparing(Integer::intValue).reversed()).toList();
+        List<Integer> list1 = numbers.stream()
+                .filter(integer -> Collections.frequency(numbers, integer) == 1)
+                .sorted(Comparator.comparing(Integer::intValue).reversed())
+                .toList();
 
 //                How do you filter odd numbers and square them?
-        List<Integer> list2 = numbers.stream().filter(integer -> integer % 2 != 0).map(integer -> integer * 2).toList();
+        List<Integer> list2 = numbers.stream().filter(integer -> integer % 2 != 0).map(integer -> integer * integer).toList();
 //                How do you find the second and third elements using skip() and limit()?
         Integer i = numbers.stream().sorted(Comparator.comparing(Integer::intValue).reversed()).skip(1).findFirst().get();
 //                How do you partition a list into even and odd numbers?
@@ -328,7 +331,6 @@ public class StreamsOctober2026Test {
                                 Collectors.mapping(Employee::getName, Collectors.toList()))));
 
         // Find employees with salary greater than department average.
-
         Map<String, Double> avgSalary =
                 employees.stream()
                         .collect(Collectors.groupingBy(
@@ -481,9 +483,9 @@ public class StreamsOctober2026Test {
                 ));
 
 //        Next question: How would you calculate the total salary of employees earning above ₹1 lakh in each department using groupingBy() and summingDouble()?
-        Map<String, DoubleSummaryStatistics> collect27 = employees.stream()
+        Map<String, Double> collect27 = employees.stream()
                 .filter(e -> e.getSalary() > 100000)
-                .collect(Collectors.groupingBy(Employee::getDepartment, Collectors.summarizingDouble(Employee::getSalary)));
+                .collect(Collectors.groupingBy(Employee::getDepartment, Collectors.summingDouble(Employee::getSalary)));
         
     }
 

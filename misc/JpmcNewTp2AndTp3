@@ -1,0 +1,88 @@
+JPMC – TP2 F2F: Actual Interview Questions
+1. Project and Spring Batch
+1. Can you explain how you configure a Spring Batch job?
+2. Spring Batch internally maintains some tables. Can you explain that process?
+3. What tables are used to store job-related information?
+4. How does Spring Batch identify where a failed job stopped and resume execution?
+5. How do you configure job names, job IDs, job parameters, start time, and end time?
+6. How do you configure daily and monthly jobs through Control-M?
+2. Kafka and consumer scaling
+7. How many partitions do you have in your Kafka topic?
+8. Approximately how many messages do you publish to the Kafka topic?
+9. How many messages do you process per minute?
+10. Why do you need four or five partitions when your message volume is relatively low?
+11. Why did you choose four or five consumers?
+12. How do you scale Kafka consumers in AWS EKS?
+13. On what basis do you scale consumers up and down?
+14. How do you identify that consumer lag is increasing?
+15. How does KEDA know that Kafka consumer lag has crossed a threshold?
+16. If KEDA increases the number of pods, will the new pod also receive messages?
+17. If you have five partitions and five consumers, what happens when a sixth consumer is added?
+18. Why is one consumer assigned to one partition?
+19. How does Kafka maintain message ordering?
+20. How does Kafka maintain offsets?
+3. REST APIs and AWS architecture
+21. Have you developed REST APIs?
+22. Which AWS service do you use to deploy your REST APIs?
+23. How many instances are running for your services?
+24. How does horizontal scaling work in your application?
+25. What do you have in front of the Application Load Balancer?
+26. Is your Application Load Balancer deployed in a public subnet or a private subnet?
+27. Can you explain how Route 53 works?
+28. Do you have API Gateway in front of your Application Load Balancer?
+29. Why don't you have API Gateway in your architecture?
+30. In how many AWS regions is your application deployed?
+31. What happens if your deployed AWS region goes down?
+32. How would you handle a region failure at 3 AM when nobody is available to respond?
+4. Monitoring, logging and CI/CD
+33. How are CloudWatch logs made available in Kibana?
+34. Your Kibana is hosted somewhere else. How are the logs transferred from AWS to Kibana?
+35. Are you using EC2 anywhere in your project?
+36. Which deployment tool do you use to create infrastructure?
+37. Are you using Jenkins for both CI and CD?
+38. How does the Docker image built in the CI pipeline get passed to the CD pipeline?
+39. Are you manually copying the build number from CI to CD?
+40. What happens if someone selects the wrong Docker image during a production deployment?
+41. How would you avoid human intervention and mistakes during production deployment?
+5. Spring Security and JWT
+42. How have you implemented security in your application?
+43. Are you validating JWT only at the API Gateway or also in individual microservices?
+44. Why do you validate JWT at both the API Gateway and the microservices?
+45. Suppose someone creates a JWT containing a role such as ACCOUNT_CREATE. Would you allow that user to create an account?
+46. Where do you validate whether the JWT signature is genuine?
+47. Apart from checking token expiry, what other JWT validations do you perform?
+6. Email and report handling
+48. Suppose your generated PDF report is several MB in size. How would you handle the email attachment size limitation?
+49. Have you encountered a scenario where the generated report exceeds the email attachment size limit?
+7. Performance testing and troubleshooting
+50. Which tools have you used for performance tuning?
+51. How do you identify whether the bottleneck is in the database, connection pool, downstream service, or SQL query?
+52. Which tool do you use to trigger load against your APIs?
+53. How do you configure load testing in JMeter?
+54. Do you perform load testing for both GET and POST APIs?
+55. When testing a GET API, how do you handle the ID passed in the URL?
+56. Would you use the same ID repeatedly during load testing? Why or why not?
+8. Multithreading and concurrency
+57. Where have you used multithreading in your projects?
+58. How did you process multiple JMS messages using worker threads?
+59. If multiple threads need to access a shared global variable, how do you make the state thread-safe?
+60. What is the difference between volatile, synchronized, and atomic variables?
+61. If you are using an ExecutorService and one task throws an exception, how do you handle it?
+62. If one task fails, will the remaining tasks continue or stop?
+63. How would you track the progress of a failed task and restart it from the point where it failed?
+9. Production support and resilience
+64. Suppose you receive a critical P1 production issue. What is your approach to handling it?
+65. How do you assess the impact of a production issue?
+66. How would you roll back a problematic deployment?
+67. How would you use canary deployment to release a fix gradually?
+68. Suppose an account creation API fails and the user’s request is lost. How would you recover that data?
+69. How would you make the API resilient so that customer requests are not lost?
+70. If the API itself fails before persisting the request to the database, how would you retain the request and process it later?
+71. How could you use an S3 bucket, database, or Kafka topic to store failed requests for reprocessing?
+10. System design and design patterns
+72. What is the difference between HLD and LLD?
+73. What design patterns have you used?
+74. Can a Singleton class contain a mutable instance variable?
+75. Is it a good practice to store a changing value, such as an interest rate, inside a Singleton?
+76. If the interest rate changes frequently and different requests need different values, how would you design this?
+77. Would using Prototype scope solve this problem? What happens if you create a large number of objects?

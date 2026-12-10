@@ -222,6 +222,268 @@
         onkeyup="searchQuestions()" />
     </div>
     <div class="accordion" id="accordionSeniorJava">
+      <div class="accordion-item" data-category="microservices">
+        <h2 class="accordion-header" id="jwtSigningKeySizeTop"><button class="accordion-button collapsed text-info" data-bs-toggle="collapse" data-bs-target="#jwtSigningKeySizeTopBody">What signing-key size should we use for JWTs: 32-bit or 64-bit?</button></h2>
+        <div id="jwtSigningKeySizeTopBody" class="accordion-collapse collapse" data-bs-parent="#accordionSeniorJava"><div class="accordion-body bg-dark text-light">
+          <p><strong>Do not use a 32-bit or 64-bit secret for JWT signing.</strong> The correct size depends on the signing algorithm, and the key must be generated randomly rather than chosen as a password or readable phrase.</p>
+          <h5 class="text-warning">HMAC algorithms: HS256 and HS512</h5>
+          <p>With <code>HS256</code>, the issuer and verifier share one symmetric secret. Use at least a 256-bit secret, which is 32 random bytes. With <code>HS512</code>, use a 512-bit secret, which is 64 random bytes. A 32-bit secret is only 4 bytes and a 64-bit secret is only 8 bytes; both are far too weak.</p>
+          <pre><code class="language-bash"># Example: generate 32 random bytes and encode them safely
+openssl rand -base64 32</code></pre>
+          <p>Store the secret in a secret manager or KMS, rotate it safely, and never commit it to source control. HS256 is appropriate when all trusted verifiers can safely share the same secret, but compromise of one verifier can allow token signing.</p>
+          <h5 class="text-warning">Asymmetric algorithms: RS256, ES256 and EdDSA</h5>
+          <ul><li><strong>RS256:</strong> RSA private key signs and public key verifies. RSA 2048 is a common interoperability baseline; use the organization's cryptographic policy, and consider RSA 3072 for a longer 128-bit-strength target.</li><li><strong>ES256:</strong> ECDSA with the P-256 curve. It provides asymmetric verification with smaller keys and signatures and is widely supported.</li><li><strong>EdDSA:</strong> Ed25519-style signing when the identity provider, JWT library and platform support it.</li></ul>
+          <p>For microservices, asymmetric signing such as RS256, ES256 or EdDSA is often preferred because resource servers verify with a public key and do not receive the issuer's private signing key.</p>
+          <h5 class="text-warning">Spring Security example</h5>
+          <pre><code class="language-yaml">spring:
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: https://auth.example.com</code></pre>
+          <p>The authorization server keeps the private key. Spring Security obtains trusted public keys, commonly through the issuer's JWKS endpoint, and verifies the JWT signature. Use a <code>kid</code> header for key rotation, but do not blindly trust an algorithm selected by an incoming token.</p>
+          <h5 class="text-warning">Production rules</h5>
+          <ul><li>Allow-list the expected algorithm, such as RS256 or ES256; reject <code>none</code> and unexpected algorithm/key-type combinations.</li><li>Protect private keys and HMAC secrets with KMS, HSM or a managed secret store.</li><li>Rotate keys and publish overlapping public keys during the rotation window.</li><li>Validate signature, issuer, audience, expiry, not-before and required scopes or roles.</li><li>Do not confuse JWT key size with Base64 string length; Base64 expands the encoded representation.</li></ul>
+          <blockquote class="border-start border-info border-3 ps-3">There is no universal 32-bit versus 64-bit JWT key choice. For HS256 I use a cryptographically random 32-byte secret at minimum; for HS512, 64 random bytes. For service-to-service JWTs I commonly prefer RS256, ES256 or EdDSA so services verify with public keys, with private keys protected and rotated by the identity provider.</blockquote>
+        </div></div>
+      </div>
+      <div class="accordion-item" data-category="hibernate">
+        <h2 class="accordion-header" id="jpaInheritanceAnnotationTop"><button class="accordion-button collapsed text-info" data-bs-toggle="collapse" data-bs-target="#jpaInheritanceAnnotationTopBody">What is @Inheritance in JPA, what types are available, and how do we query inherited entities?</button></h2>
+        <div id="jpaInheritanceAnnotationTopBody" class="accordion-collapse collapse" data-bs-parent="#accordionSeniorJava"><div class="accordion-body bg-dark text-light">
+          <p><code>@Inheritance</code> defines how a JPA entity class hierarchy is mapped to database tables. The annotation is placed on the root entity. The three strategies are <code>SINGLE_TABLE</code>, <code>JOINED</code> and <code>TABLE_PER_CLASS</code>.</p>
+          <h5 class="text-warning">Common entity hierarchy</h5>
+          <pre><code class="language-java">@Entity
+@Inheritance(strategy = InheritanceType.SINGLE_TABLE)
+@DiscriminatorColumn(name = "payment_type")
+public abstract class Payment {
+    @Id
+    @GeneratedValue
+    private Long id;
+
+    private BigDecimal amount;
+}
+
+@Entity
+@DiscriminatorValue("CARD")
+public class CardPayment extends Payment {
+    private String cardLastFour;
+}
+
+@Entity
+@DiscriminatorValue("BANK")
+public class BankPayment extends Payment {
+    private String bankAccount;
+}</code></pre>
+          <h5 class="text-warning">1. SINGLE_TABLE</h5>
+          <pre><code class="language-java">@Inheritance(strategy = InheritanceType.SINGLE_TABLE)
+@DiscriminatorColumn(name = "payment_type")
+public abstract class Payment { }</code></pre>
+          <p>All parent and child fields are stored in one table. A discriminator column identifies the subtype.</p>
+          <pre><code class="language-text">payment
+id | payment_type | amount | card_last_four | bank_account
+1  | CARD         | 100    | 1234           | null
+2  | BANK         | 200    | null           | AC-99</code></pre>
+          <ul><li>Usually the best read performance because it avoids joins.</li><li>Child-specific columns contain nulls for other subtypes.</li><li>Adding a subtype usually changes the table schema.</li></ul>
+          <h5 class="text-warning">2. JOINED</h5>
+          <pre><code class="language-java">@Inheritance(strategy = InheritanceType.JOINED)
+public abstract class Payment { }</code></pre>
+          <p>The parent fields are stored in a parent table and child fields in child tables joined by the same primary key.</p>
+          <pre><code class="language-text">payment       id | amount
+card_payment  id | card_last_four
+bank_payment  id | bank_account</code></pre>
+          <ul><li>Normalizes the schema and avoids unrelated null columns.</li><li>Polymorphic queries require joins and can be slower.</li><li>Good when the hierarchy is stable and data integrity matters.</li></ul>
+          <h5 class="text-warning">3. TABLE_PER_CLASS</h5>
+          <pre><code class="language-java">@Inheritance(strategy = InheritanceType.TABLE_PER_CLASS)
+public abstract class Payment { }</code></pre>
+          <p>Each concrete class has its own table containing inherited and child fields.</p>
+          <pre><code class="language-text">card_payment  id | amount | card_last_four
+bank_payment  id | amount | bank_account</code></pre>
+          <ul><li>Each concrete table is self-contained.</li><li>Polymorphic queries may require a UNION across tables.</li><li>Parent IDs must be unique across the whole hierarchy, and schema changes are repeated.</li></ul>
+          <p>If no strategy is specified, JPA defaults to <code>SINGLE_TABLE</code> for an entity hierarchy.</p>
+          <h5 class="text-warning">Query all payments polymorphically</h5>
+          <pre><code class="language-java">public interface PaymentRepository
+        extends JpaRepository&lt;Payment, Long&gt; {
+
+    @Query("select p from Payment p where p.amount &gt; :amount")
+    List&lt;Payment&gt; findPaymentsAbove(
+        @Param("amount") BigDecimal amount);
+}</code></pre>
+          <p>JPQL queries use the entity type, not the table name. Querying the root entity returns instances of all concrete subclasses.</p>
+          <h5 class="text-warning">Query one subtype</h5>
+          <pre><code class="language-java">@Query("""
+    select p
+    from CardPayment p
+    where p.cardLastFour = :lastFour
+      and p.amount &gt;= :minimum
+""")
+List&lt;CardPayment&gt; findCardPayments(
+    @Param("lastFour") String lastFour,
+    @Param("minimum") BigDecimal minimum);</code></pre>
+          <p>Use <code>TYPE</code> or <code>TREAT</code> when starting from the parent type:</p>
+          <pre><code class="language-jpql">select p
+from Payment p
+where type(p) = CardPayment
+
+select p
+from Payment p
+where treat(p as CardPayment).cardLastFour = :lastFour</code></pre>
+          <p><code>TYPE</code> filters by subtype. <code>TREAT</code> downcasts an entity expression so subtype attributes can be referenced. Provider support and generated SQL can vary, so test the query with the chosen database and Hibernate version.</p>
+          <h5 class="text-warning">Derived query and native SQL</h5>
+          <pre><code class="language-java">List&lt;CardPayment&gt; findByCardLastFour(String lastFour);
+
+@Query(value = """
+    SELECT p.*
+    FROM payment p
+    WHERE p.payment_type = :type
+""", nativeQuery = true)
+List&lt;Payment&gt; findByDiscriminator(@Param("type") String type);</code></pre>
+          <p>Prefer JPQL or derived queries for portability. Use native SQL only when database-specific features or a carefully verified execution plan require it. With <code>JOINED</code>, a native query must join the parent and child tables correctly.</p>
+          <h5 class="text-warning">How to choose</h5>
+          <ul><li><strong>SINGLE_TABLE:</strong> simple hierarchy, frequent polymorphic reads and good read performance.</li><li><strong>JOINED:</strong> normalized schema, fewer nulls and strong relational structure.</li><li><strong>TABLE_PER_CLASS:</strong> concrete types are mostly independent and polymorphic reads are uncommon.</li></ul>
+          <blockquote class="border-start border-info border-3 ps-3"><code>@Inheritance</code> controls how an entity hierarchy maps to tables. I choose SINGLE_TABLE for simple, read-heavy polymorphism, JOINED for normalized schemas, and TABLE_PER_CLASS when concrete types are independent. JPQL queries use entity and field names; querying the root returns subclasses, while TYPE, TREAT or a subtype entity can target a specific class.</blockquote>
+        </div></div>
+      </div>
+      <div class="accordion-item" data-category="microservices">
+        <h2 class="accordion-header" id="jwtHeaderSignatureTop"><button class="accordion-button collapsed text-info" data-bs-toggle="collapse" data-bs-target="#jwtHeaderSignatureTopBody">Does a JWT need a header, and what are the header and signature types?</button></h2>
+        <div id="jwtHeaderSignatureTopBody" class="accordion-collapse collapse" data-bs-parent="#accordionSeniorJava"><div class="accordion-body bg-dark text-light">
+          <p>Yes. A standard signed JWT in compact JWS form has three Base64URL-encoded parts separated by dots:</p>
+          <pre><code class="language-text">base64url(header).base64url(payload).base64url(signature)</code></pre>
+          <h5 class="text-warning">1. JWT header</h5>
+          <p>The JWT header is a JSON object that describes how the token is signed and its type.</p>
+          <pre><code class="language-json">{
+  "alg": "RS256",
+  "typ": "JWT",
+  "kid": "key-2026-01"
+}</code></pre>
+          <ul><li><code>alg</code>: signature algorithm, such as <code>HS256</code>, <code>RS256</code>, <code>ES256</code> or <code>EdDSA</code>.</li><li><code>typ</code>: token type, commonly <code>JWT</code>; it is descriptive.</li><li><code>kid</code>: optional key identifier used by the verifier to select the correct public key during key rotation.</li></ul>
+          <p>The header is encoded, not encrypted. Do not put secrets in it.</p>
+          <h5 class="text-warning">2. JWT payload</h5>
+          <pre><code class="language-json">{
+  "sub": "user-101",
+  "iss": "https://auth.example.com",
+  "aud": "payment-api",
+  "exp": 1790000000,
+  "scope": "payments:read"
+}</code></pre>
+          <p>The payload contains claims and is also normally only Base64URL-encoded. Anyone holding the token can decode it, so never store passwords, private keys or sensitive secrets in JWT claims.</p>
+          <h5 class="text-warning">3. JWT signature</h5>
+          <p>For a signed JWT, the signature is calculated over the encoded header and payload:</p>
+          <pre><code class="language-text">signature = Sign(
+    Base64Url(header) + "." + Base64Url(payload),
+    signingKey,
+    algorithm
+)</code></pre>
+          <p>The signature proves integrity and that the issuer possessing the signing key created the token. It does not hide the payload and does not by itself prove that the token is still valid. The resource server must also validate <code>exp</code>, <code>iss</code>, <code>aud</code>, scopes or roles, and the allowed algorithm.</p>
+          <h5 class="text-warning">4. Common signature algorithms</h5>
+          <ul><li><strong>HS256:</strong> HMAC with SHA-256; the issuer and verifier share the same secret. Protect and rotate that secret carefully.</li><li><strong>RS256:</strong> RSA with SHA-256; the issuer signs with a private key and services verify with a public key. Common for microservices and OAuth2.</li><li><strong>ES256:</strong> ECDSA using the P-256 curve; asymmetric and generally smaller keys/signatures than RSA.</li><li><strong>EdDSA:</strong> modern asymmetric signing such as Ed25519 when supported by the platform.</li></ul>
+          <p>A signed JWT is a JWS. An encrypted JWT is a JWE and has different serialization and processing. Most API access tokens are signed JWS tokens, not encrypted tokens.</p>
+          <h5 class="text-warning">5. JWT header versus HTTP request header</h5>
+          <p>These are different:</p>
+          <pre><code class="language-http">GET /payments/101 HTTP/1.1
+Authorization: Bearer eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9...</code></pre>
+          <p><code>Authorization</code> is the HTTP request header used to transport the JWT. The first JWT segment is the JWT's own JSON header. With Spring Security OAuth2 Resource Server, the application reads the Bearer token, validates its signature and claims, and then applies authorization rules.</p>
+          <h5 class="text-warning">Interview-ready answer</h5>
+          <blockquote class="border-start border-info border-3 ps-3">A normal signed JWT contains a header, payload and signature. The JWT header is a JSON object with fields such as <code>alg</code>, <code>typ</code> and optionally <code>kid</code>. The signature is generated over the encoded header and payload using an algorithm such as HS256, RS256, ES256 or EdDSA. The token is commonly sent in the HTTP <code>Authorization: Bearer</code> header. The JWT header and the HTTP header are different concepts.</blockquote>
+        </div></div>
+      </div>
+      <div class="accordion-item" data-category="spring-boot">
+        <h2 class="accordion-header" id="springSecurityPAnnotationTop"><button class="accordion-button collapsed text-info" data-bs-toggle="collapse" data-bs-target="#springSecurityPAnnotationTopBody">What is the @P annotation in Spring Security?</button></h2>
+        <div id="springSecurityPAnnotationTopBody" class="accordion-collapse collapse" data-bs-parent="#accordionSeniorJava"><div class="accordion-body bg-dark text-light">
+          <p><code>@P</code> is used to give a method parameter an explicit name that Spring Security can reference in authorization expressions. It is useful when a parameter name is not available from compiled bytecode or when you want a stable expression name.</p>
+          <h5 class="text-warning">Example with @PreAuthorize</h5>
+          <pre><code class="language-java">import org.springframework.security.access.method.P;
+import org.springframework.security.access.prepost.PreAuthorize;
+
+@PreAuthorize("#userId == authentication.principal.id")
+public User getUser(@P("userId") Long id) {
+    return userService.findById(id);
+}</code></pre>
+          <p>Here the Java parameter is named <code>id</code>, but <code>@P("userId")</code> exposes it to SpEL as <code>#userId</code>. Spring checks that the authenticated user's ID matches the requested ID.</p>
+          <h5 class="text-warning">Another example</h5>
+          <pre><code class="language-java">@PreAuthorize("@permissionService.canEdit(authentication, #documentId)")
+public void updateDocument(
+        @P("documentId") Long id,
+        DocumentRequest request) {
+    documentService.update(id, request);
+}</code></pre>
+          <p>The annotation makes the expression independent of the Java parameter name. This is especially useful when compiling without parameter-name metadata or when refactoring parameter names.</p>
+          <h5 class="text-warning">Enable method security</h5>
+          <pre><code class="language-java">@Configuration
+@EnableMethodSecurity
+class SecurityConfig {
+}</code></pre>
+          <p>The exact package and support can depend on the Spring Security version. In modern Spring Security, method-security parameter name discovery can also use compiled parameter metadata or annotations such as <code>@P</code>. Ensure the method is invoked through the Spring security proxy and not by self-invocation.</p>
+          <h5 class="text-warning">Important distinction</h5>
+          <p><code>@P</code> does not perform authorization by itself. It only supplies a parameter name for expressions. The authorization is performed by annotations such as <code>@PreAuthorize</code>, <code>@PostAuthorize</code> or <code>@PreFilter</code>.</p>
+          <blockquote class="border-start border-info border-3 ps-3"><code>@P</code> gives a method argument an explicit name for Spring Security SpEL. For example, <code>@P("userId") Long id</code> lets <code>@PreAuthorize</code> reference the argument as <code>#userId</code>. The annotation names the parameter; <code>@PreAuthorize</code> applies the security rule.</blockquote>
+        </div></div>
+      </div>
+      <div class="accordion-item" data-category="spring-boot">
+        <h2 class="accordion-header" id="spelGuideTop"><button class="accordion-button collapsed text-info" data-bs-toggle="collapse" data-bs-target="#spelGuideTopBody">What is Spring Expression Language (SpEL), and where can we use it?</button></h2>
+        <div id="spelGuideTopBody" class="accordion-collapse collapse" data-bs-parent="#accordionSeniorJava"><div class="accordion-body bg-dark text-light">
+          <p><strong>SpEL</strong> is Spring's expression language. It can read properties, call methods, perform calculations, compare values, access beans and evaluate conditional expressions at runtime.</p>
+          <h5 class="text-warning">1. Basic expressions</h5>
+          <pre><code class="language-java">ExpressionParser parser = new SpelExpressionParser();
+
+Expression expression = parser.parseExpression("10 * 5");
+Integer result = expression.getValue(Integer.class); // 50
+
+String text = parser.parseExpression("'Spring' + ' Boot'")
+    .getValue(String.class); // Spring Boot</code></pre>
+          <p>Common operators include arithmetic, comparison, logical operators, the ternary operator, safe navigation <code>?.</code>, collection selection <code>?[]</code>, and projection <code>![]</code>.</p>
+          <h5 class="text-warning">2. Access properties and methods</h5>
+          <pre><code class="language-java">Expression expression = parser.parseExpression("name.toUpperCase()");
+String value = expression.getValue(
+    new Customer("rahul"), String.class
+); // RAHUL</code></pre>
+          <p>Use a root object when an expression should evaluate against a specific domain object. SpEL can navigate nested properties such as <code>customer.address.city</code>.</p>
+          <h5 class="text-warning">3. Use SpEL in Spring annotations</h5>
+          <p><strong>Configuration values:</strong></p>
+          <pre><code class="language-java">@Value("#{2 + 3}")
+private int total; // 5
+
+@Value("#{systemProperties['user.country']}")
+private String country;</code></pre>
+          <p><strong>Conditional bean registration:</strong></p>
+          <pre><code class="language-java">@Bean
+@Profile("prod")
+public PaymentClient paymentClient() {
+    return new PaymentClient();
+}</code></pre>
+          <p><strong>Cache keys and conditions:</strong></p>
+          <pre><code class="language-java">@Cacheable(
+    value = "customers",
+    key = "#customerId",
+    condition = "#customerId != null"
+)
+public Customer getCustomer(Long customerId) {
+    return repository.findById(customerId).orElseThrow();
+}
+
+@CacheEvict(value = "customers", key = "#customer.id")
+public void update(Customer customer) { }</code></pre>
+          <p>In Spring caching, <code>#customerId</code> refers to a method argument and <code>#result</code> can refer to the returned result in supported annotations.</p>
+          <h5 class="text-warning">4. Spring Security</h5>
+          <pre><code class="language-java">@PreAuthorize("#userId == authentication.principal.id")
+public User getUser(Long userId) {
+    return service.find(userId);
+}
+
+@PreAuthorize("hasRole('ADMIN')")
+public void deleteUser(Long userId) { }</code></pre>
+          <p>Enable method security before using method-security annotations. Expressions can inspect authentication and authorization data, but permissions should remain understandable and testable.</p>
+          <h5 class="text-warning">5. Spring Data and other uses</h5>
+          <ul><li><strong>Spring Data JPA:</strong> dynamic query parameters such as <code>:#{#request.customerId}</code>.</li><li><strong>Spring configuration:</strong> derive values from properties, system properties and environment data.</li><li><strong>Spring Integration:</strong> route, filter or transform messages using message headers and payload expressions.</li><li><strong>Conditional configuration:</strong> use expressions in selected framework annotations and bean definitions.</li><li><strong>XML configuration:</strong> reference beans and properties in legacy Spring XML.</li></ul>
+          <pre><code class="language-java">@Query("""
+    select c from Customer c
+    where c.id = :#{#request.customerId}
+""")
+Customer findCustomer(@Param("request") CustomerRequest request);</code></pre>
+          <h5 class="text-warning">6. Important cautions</h5>
+          <ul><li>Do not evaluate untrusted user input as unrestricted SpEL; it can expose properties or invoke methods if the evaluation context is too powerful.</li><li>Prefer normal Java code for complex business logic because it is easier to refactor, type-check and test.</li><li>Keep expressions short and document non-obvious expressions.</li><li>Use a restricted evaluation context when evaluating dynamic expressions, especially in multi-tenant or externally supplied rules.</li></ul>
+          <blockquote class="border-start border-info border-3 ps-3">SpEL is Spring's runtime expression language. I commonly use it in <code>@Value</code>, caching keys and conditions, method security, Spring Data queries, configuration and message routing. I keep expressions small, test them, and never evaluate untrusted input with a fully privileged context.</blockquote>
+        </div></div>
+      </div>
       <div class="accordion-item" data-category="java">
         <h2 class="accordion-header" id="employeeHashMapKeyProblemsTop"><button class="accordion-button collapsed text-info" data-bs-toggle="collapse" data-bs-target="#employeeHashMapKeyProblemsTopBody">What problems can occur if Employee is used as a HashMap key?</button></h2>
         <div id="employeeHashMapKeyProblemsTopBody" class="accordion-collapse collapse" data-bs-parent="#accordionSeniorJava"><div class="accordion-body bg-dark text-light">
