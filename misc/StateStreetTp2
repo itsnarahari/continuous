@@ -1,0 +1,264 @@
+I reviewed your complete State Street TP2 transcript and extracted the technical questions, coding problems, system-design questions, and follow-up questions asked by all three interviewers.
+
+Below is your consolidated interview question bank, preserving the topics and scenarios discussed.
+State Street TP2 – Complete question bank
+Transcript reviewed
+3 interviewers
+~1 hour
+
+1. Introduction and project questions
+1. Tell me about yourself.
+2. Explain your current project.
+3. What does the Farm Bureau application do?
+4. What is the technical stack used in your project?
+5. Is your experience primarily backend or full stack?
+6. Do you have experience with event-driven systems such as Kafka?
+7. Which cloud platform have you worked with: AWS or Azure?
+8. Have you worked with Java concurrency concepts?
+9. What was your role in modernizing legacy applications?
+2. Core Java and Java 8
+10. What features were introduced in Java 8?
+11. Explain Lambda expressions.
+12. What are functional interfaces?
+13. Explain Predicate, Function, Consumer, and Supplier.
+14. What is the Stream API?
+15. Explain intermediate and terminal operations.
+16. Why are streams lazy?
+17. What are parallel streams?
+18. Which thread pool is used by parallel streams internally?
+19. What are default and static methods in interfaces?
+20. What is Optional, and why do we use it?
+21. What improvements came with the Java Date and Time API?
+22. What is CompletableFuture?
+23. What are the benefits of CompletableFuture over traditional Future?
+3. ExecutorService and CompletableFuture
+24. What is the difference between ExecutorService and CompletableFuture?
+25. What is the limitation of traditional Future?
+26. How does CompletableFuture support non-blocking execution?
+27. Explain thenApply() and thenCompose().
+28. How do you combine multiple asynchronous tasks?
+29. What is allOf() used for?
+30. Can CompletableFuture use a custom ExecutorService instead of the common ForkJoinPool?
+4. Java code review – Static method hiding
+Actual interview program
+They gave you this code and asked you to review it.
+public class PointsCalculator {
+
+    public static BigDecimal multiplier() {
+        return BigDecimal.ONE;
+    }
+
+    public BigDecimal calculate(BigDecimal txnAmount) {
+        return txnAmount.multiply(multiplier())
+                .setScale(0, RoundingMode.DOWN);
+    }
+}
+
+public class PremiumPointsCalculator extends PointsCalculator {
+
+    public static BigDecimal multiplier() {
+        return new BigDecimal("2");
+    }
+}
+
+
+@Service
+public class RewardsService {
+
+    private final Map<String, PointsCalculator> calculators = Map.of(
+        "STANDARD", new PointsCalculator(),
+        "PREMIUM", new PremiumPointsCalculator()
+    );
+
+    public BigDecimal creditPoints(String tier, BigDecimal txnAmount) {
+        PointsCalculator calc = calculators.getOrDefault(
+            tier, calculators.get("STANDARD")
+        );
+
+        return calc.calculate(txnAmount);
+    }
+}
+
+
+Questions asked:
+31. Do you see any issues in this code?
+32. What will be the potential output when this code executes?
+33. What is the issue with the static multiplier method?
+34. Is this method overriding or method hiding?
+35. How would you fix this implementation?
+36. Can the existing test give false confidence?
+37. How would you test actual runtime polymorphism?
+Test code provided:
+@Test
+void premiumTierEarnsDoublePoints() {
+    assertEquals(
+        new BigDecimal("2"),
+        PremiumPointsCalculator.multiplier()
+    );
+}
+
+
+Expected discussion: static method hiding, runtime polymorphism, instance method overriding, and testing the actual service behavior.
+5. Java Streams – Coding question
+Actual interview program
+They provided:
+Stream<String> s = Stream.of("a", "b");
+
+s.forEach(System.out::print);
+s.forEach(System.out::print);
+
+
+38. What will be the output?
+39. Can we reuse a Stream after a terminal operation?
+40. Why does the second forEach() throw an exception?
+41. What is the exception type?
+Expected answer: IllegalStateException because a Stream cannot be reused after a terminal operation.
+6. System design – Movie ticket booking
+Major interview discussion
+Problem statement:
+
+Design a movie ticket booking system where thousands of users try to book tickets simultaneously when a new movie is released.
+
+The system must prevent double booking and allocate tickets only after successful payment.
+42. How would you design this system?
+43. What services/components would you introduce?
+44. What would be your database design?
+45. How would you handle simultaneous booking requests?
+46. How would you prevent two users from booking the same seat?
+47. How would you provide immediate feedback on the UI when another user has selected the same seat?
+48. How would you manage temporary seat reservations?
+49. How would you handle payment failure after reserving a seat?
+50. How would you release the seat if payment fails or times out?
+51. How would you ensure that the same seat cannot be booked twice?
+52. How would you handle high traffic at the time of ticket release?
+53. How would you scale the application horizontally?
+Components you discussed:
+- API Gateway
+- Show Management Service
+- Seat Inventory Service
+- Booking Service
+- Payment Service
+- Notification Service
+- Redis
+- Kafka
+- SQL database
+- Elasticsearch
+- WebSocket
+7. Concurrency and database locking
+54. What is a race condition?
+55. How do you handle multiple users competing for the same resource?
+56. What is the difference between optimistic and pessimistic locking?
+57. How does optimistic locking work with a version column?
+58. How does pessimistic locking work with SELECT FOR UPDATE?
+59. What happens when two requests try to update the same record?
+60. How would you make the reservation operation atomic?
+61. How do you ensure the database remains the final authority for booking confirmation?
+8. Redis and temporary reservation
+62. How would you implement temporary seat reservation using Redis?
+63. How would you use Redis SET NX?
+64. How would you configure an expiry time for a reservation?
+65. How do you prevent another user from acquiring an already-held seat?
+66. How would you safely release a Redis lock?
+67. Why should you use a unique token when releasing a lock?
+68. How would you handle Redis reservation expiry?
+9. Payment, Kafka and distributed transactions
+69. How would you handle payment and booking as a distributed workflow?
+70. What is the Saga design pattern?
+71. What is the difference between Saga orchestration and choreography?
+72. What happens when the payment service fails?
+73. How would you roll back a booking when payment fails?
+74. What is the Outbox pattern?
+75. How would you publish events reliably using Kafka?
+76. How would you prevent duplicate booking or payment processing?
+77. Why is idempotency important in payment callbacks?
+78. How would you handle duplicate Kafka events?
+10. API Gateway and resilience
+79. What are the responsibilities of an API Gateway?
+80. What functionalities does an API Gateway provide?
+81. How does an API Gateway handle authentication and authorization?
+82. How can it perform rate limiting?
+83. How does it support routing and load balancing?
+84. How do you handle downstream service timeouts?
+85. What happens if the API Gateway itself goes down?
+86. How would you make the API Gateway highly available?
+87. How would you deploy multiple gateway instances?
+88. Explain Circuit Breaker.
+89. What are the three states of Circuit Breaker?
+90. What is the role of Resilience4j?
+91. How do you handle cascading failures in microservices?
+11. Coding problem – Transaction reconciliation
+Actual interview program
+Problem statement:
+
+You have two lists of transaction IDs: one from your system and another from the bank.
+
+Find how many transactions match in both lists in the same order.
+Ours: [T1, T2, T3, T4, T5]
+
+Bank: [T1, T3, T5]
+
+Output: 3
+
+
+92. How would you compare the two transaction lists?
+93. Which algorithm would you use?
+94. Why is the two-pointer approach suitable?
+95. When both transaction IDs match, what should happen?
+96. When a transaction is missing from the bank list, what should happen?
+97. Why should you move only the first pointer when elements don't match?
+98. What is the time complexity?
+99. What is the space complexity?
+Your approach from the interview:
+public static int matchedCount(
+        List<String> ourList,
+        List<String> bankList) {
+
+    int ourIndex = 0;
+    int bankIndex = 0;
+    int count = 0;
+
+    while (ourIndex < ourList.size()
+            && bankIndex < bankList.size()) {
+
+        if (ourList.get(ourIndex).equals(bankList.get(bankIndex))) {
+            count++;
+            ourIndex++;
+            bankIndex++;
+        } else {
+            ourIndex++;
+        }
+    }
+
+    return count;
+}
+
+
+Important: This approach assumes the bank list is a subsequence of our list. If both lists can independently contain missing transactions, the general problem is Longest Common Subsequence (LCS).
+12. Project and employment questions
+100. When did you leave your previous organization?
+101. Why did you apply to State Street?
+102. Why did your previous project end?
+103. Why were you released from Celsior Technologies?
+104. Did you have any upcoming project opportunities?
+105. Are you an immediate joiner?
+106. Have you worked on banking and financial applications?
+107. Do you understand the financial services domain?
+13. Capital markets and State Street project discussion
+The interviewers explained their own project and asked whether you had questions.
+
+Topics discussed:
+108. What is the trade lifecycle?
+109. What are front office, middle office, and back office?
+110. What are trade acknowledgments, allocations, settlements, and risk calculations?
+111. What is the difference between sell-side and buy-side financial institutions?
+The last question came up because the interviewer initially misunderstood your reference to Celsior as "sell side."
+14. State Street project information shared by interviewers
+Capital markets application
+- Trade lifecycle management.
+- Front-office analytics.
+- Around 32 functional areas and many application capabilities.
+- Legacy Java and .NET modernization.
+- Java backend and React frontend.
+- Existing Oracle and SQL Server databases, with PostgreSQL and Cosmos DB considered.
+- Distributed teams across India and the US.
+- Large-scale transaction processing.

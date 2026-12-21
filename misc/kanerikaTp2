@@ -1,0 +1,41 @@
+find the longest string in this array using streams
+{"Java", "Python", "JavaScript", "GoLang","DotNet"};
+
+String longest = Arrays.stream(arr)
+.max(Comparator.comparingInt(String::length))
+.orElse("")
+
+String longest="";
+for(String value : arr){
+    if(value !=null && value.length()>longest.length()){
+        longest = value
+    }
+}
+
+
+// Product.java
+record Product(String id, String name, String category, double price) {}
+
+// Customer.java
+record Customer(String id, String name, String city) {}
+
+// Order.java
+record Order(String orderId, Customer customer, List<Product> products,
+             String status, LocalDate orderDate) {
+    double totalAmount() {
+        return products.stream()
+                .mapToDouble(Product::price)
+                .sum();
+    }
+}
+
+total revenue by customer
+
+
+Map<String, Double> allCustomes =  orders.steam()
+.collect(Collectors.gropuingBy(order -> order.customer().name(), Collectors.summingDouble(Order::totalAmount)));
+
+SQL:
+select c.id, c.name
+from customers c LEFT JOIN orders o ON o.customer_id = c.id
+where o.customer_id IS NULL;

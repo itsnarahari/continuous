@@ -222,6 +222,1499 @@
         onkeyup="searchQuestions()" />
     </div>
     <div class="accordion" id="accordionSeniorJava">
+      <div class="accordion-item" data-category="java">
+        <h2 class="accordion-header" id="employeeSalaryHikeStreamsTop"><button class="accordion-button collapsed text-info" data-bs-toggle="collapse" data-bs-target="#employeeSalaryHikeStreamsTopBody">Give every employee a 10,000 salary hike and return the objects using streams</button></h2>
+        <div id="employeeSalaryHikeStreamsTopBody" class="accordion-collapse collapse" data-bs-parent="#accordionSeniorJava"><div class="accordion-body bg-dark text-light">
+          <p>Use <code>map</code> to transform every employee and <code>collect</code> or <code>toList</code> to return the resulting list.</p>
+          <h5 class="text-warning">Option 1: Mutate existing Employee objects</h5>
+          <pre><code class="language-java">public List&lt;Employee&gt; giveHike(
+        List&lt;Employee&gt; employees) {
+
+    return employees.stream()
+        .peek(employee -&gt; employee.setSalary(
+            employee.getSalary().add(BigDecimal.valueOf(10_000))))
+        .toList();
+}</code></pre>
+          <p>Although this works, <code>peek</code> is intended mainly for debugging and should not be used for business transformations. Use <code>map</code> for the mutation if the application deliberately updates existing objects:</p>
+          <pre><code class="language-java">public List&lt;Employee&gt; giveHike(
+        List&lt;Employee&gt; employees) {
+
+    return employees.stream()
+        .map(employee -&gt; {
+            employee.setSalary(
+                employee.getSalary()
+                    .add(BigDecimal.valueOf(10_000)));
+            return employee;
+        })
+        .toList();
+}</code></pre>
+          <h5 class="text-warning">Option 2: Return new objects</h5>
+          <p>For safer functional code, create a new Employee object instead of changing the input list:</p>
+          <pre><code class="language-java">public List&lt;Employee&gt; giveHike(
+        List&lt;Employee&gt; employees) {
+
+    return employees.stream()
+        .map(employee -&gt; new Employee(
+            employee.getId(),
+            employee.getName(),
+            employee.getSalary()
+                .add(BigDecimal.valueOf(10_000))))
+        .toList();
+}</code></pre>
+          <p>This leaves the original employees unchanged. The constructor or copy method should preserve any other required fields.</p>
+          <h5 class="text-warning">Important points</h5>
+          <ul><li>Use <code>map</code> for one output employee per input employee.</li><li>Use <code>BigDecimal</code> for money rather than <code>double</code>.</li><li><code>Stream.toList()</code> returns an unmodifiable list in modern Java; use <code>collect(Collectors.toList())</code> when a mutable result is required.</li><li>A stream pipeline is not automatically parallel or thread-safe.</li></ul>
+          <blockquote class="border-start border-info border-3 ps-3">I would use <code>map</code> to add 10,000 to each salary and <code>toList()</code> to return the result. For production code, I prefer creating new objects when possible; if mutation is intentional, I mutate inside <code>map</code> rather than using <code>peek</code> for business logic.</blockquote>
+        </div></div>
+      </div>
+      <div class="accordion-item" data-category="java">
+        <h2 class="accordion-header" id="threadPoolTimeoutsTop"><button class="accordion-button collapsed text-info" data-bs-toggle="collapse" data-bs-target="#threadPoolTimeoutsTopBody">Can we configure timeouts in a Java thread pool?</button></h2>
+        <div id="threadPoolTimeoutsTopBody" class="accordion-collapse collapse" data-bs-parent="#accordionSeniorJava"><div class="accordion-body bg-dark text-light">
+          <p>Yes, but distinguish a task wait timeout, task cancellation, idle worker timeout and executor shutdown timeout.</p>
+          <h5 class="text-warning">1. Limit how long the caller waits</h5>
+          <pre><code class="language-java">ExecutorService executor =
+    Executors.newFixedThreadPool(2);
+
+Future&lt;String&gt; future = executor.submit(() -&gt; {
+    Thread.sleep(10_000);
+    return "Completed";
+});
+
+try {
+    String result = future.get(3, TimeUnit.SECONDS);
+    System.out.println(result);
+} catch (TimeoutException ex) {
+    System.out.println("Task timed out");
+    future.cancel(true);
+} catch (ExecutionException ex) {
+    System.out.println("Task failed: " + ex.getCause());
+} catch (InterruptedException ex) {
+    Thread.currentThread().interrupt();
+} finally {
+    executor.shutdown();
+}</code></pre>
+          <p><code>future.get(3, TimeUnit.SECONDS)</code> limits how long the calling thread waits for the result. It does not automatically stop the task. <code>cancel(true)</code> requests interruption, but cancellation is cooperative: the task must respond to interruption and blocking libraries must support it.</p>
+          <h5 class="text-warning">2. Thread idle timeout</h5>
+          <pre><code class="language-java">ThreadPoolExecutor executor =
+    new ThreadPoolExecutor(
+        2,
+        5,
+        60,
+        TimeUnit.SECONDS,
+        new ArrayBlockingQueue&lt;&gt;(10),
+        new ThreadPoolExecutor.CallerRunsPolicy()
+    );
+
+executor.allowCoreThreadTimeOut(true);</code></pre>
+          <ul><li>Core pool size: 2.</li><li>Maximum pool size: 5.</li><li>Keep-alive time: 60 seconds.</li><li>Queue capacity: 10.</li><li>Core threads can also time out because of <code>allowCoreThreadTimeOut(true)</code>.</li></ul>
+          <p>Without <code>allowCoreThreadTimeOut(true)</code>, keep-alive normally applies only to excess threads above the core size. With an unbounded queue, a pool generally does not grow beyond its core size because tasks keep waiting in the queue.</p>
+          <h5 class="text-warning">3. Bounded queue and backpressure</h5>
+          <p>A bounded queue prevents an unlimited task backlog. When all workers are busy and the queue is full, the rejection policy decides what happens. <code>CallerRunsPolicy</code> makes the submitting thread execute the task, slowing producers and applying backpressure. Other policies can reject or discard work, which is appropriate only when the business semantics allow it.</p>
+          <h5 class="text-warning">4. Graceful shutdown timeout</h5>
+          <pre><code class="language-java">executor.shutdown();
+
+if (!executor.awaitTermination(30, TimeUnit.SECONDS)) {
+    executor.shutdownNow();
+}</code></pre>
+          <p><code>awaitTermination</code> limits how long the shutdown caller waits. <code>shutdownNow</code> sends interruption requests to running tasks and returns queued tasks; it does not guarantee that running work stops immediately.</p>
+          <h5 class="text-warning">Summary</h5>
+          <table class="table table-dark table-bordered"><thead><tr><th>Requirement</th><th>API</th></tr></thead><tbody><tr><td>Wait for a task with a timeout</td><td><code>Future.get(timeout, unit)</code></td></tr><tr><td>Request task cancellation</td><td><code>Future.cancel(true)</code></td></tr><tr><td>Idle worker timeout</td><td><code>keepAliveTime</code></td></tr><tr><td>Allow core threads to expire</td><td><code>allowCoreThreadTimeOut(true)</code></td></tr><tr><td>Stop accepting tasks</td><td><code>shutdown()</code></td></tr><tr><td>Wait for shutdown</td><td><code>awaitTermination()</code></td></tr><tr><td>Bound queued work</td><td><code>ArrayBlockingQueue</code></td></tr></tbody></table>
+          <blockquote class="border-start border-info border-3 ps-3">I use <code>Future.get(timeout, unit)</code> to limit caller wait time, then request cooperative cancellation with <code>cancel(true)</code>. I configure keep-alive for idle workers, use a bounded queue for backpressure, and use <code>awaitTermination</code> for graceful shutdown. A timeout is not the same as guaranteed task termination.</blockquote>
+        </div></div>
+      </div>
+      <div class="accordion-item" data-category="java">
+        <h2 class="accordion-header" id="fixedThreadPoolQueueTop"><button class="accordion-button collapsed text-info" data-bs-toggle="collapse" data-bs-target="#fixedThreadPoolQueueTopBody">What happens when five tasks arrive at a fixed thread pool of two threads?</button></h2>
+        <div id="fixedThreadPoolQueueTopBody" class="accordion-collapse collapse" data-bs-parent="#accordionSeniorJava"><div class="accordion-body bg-dark text-light">
+          <p>Normally, no exception is thrown just because five tasks arrive. Two tasks execute immediately, and the other three wait in the executor's work queue. When a worker finishes, it takes the next queued task.</p>
+          <pre><code class="language-java">ExecutorService executor =
+    Executors.newFixedThreadPool(2);
+
+for (int i = 1; i &lt;= 5; i++) {
+    final int taskId = i;
+
+    executor.submit(() -&gt; {
+        System.out.println("Started: " + taskId);
+        Thread.sleep(2_000);
+        System.out.println("Completed: " + taskId);
+        return null;
+    });
+}
+
+executor.shutdown();</code></pre>
+          <p>Conceptually:</p>
+          <pre><code class="language-text">Worker 1: Task 1
+Worker 2: Task 2
+Queue:    Task 3, Task 4, Task 5</code></pre>
+          <p>As Task 1 or Task 2 completes, Task 3 starts, followed by Task 4 and Task 5.</p>
+          <h5 class="text-warning">Important production detail</h5>
+          <p><code>Executors.newFixedThreadPool(2)</code> uses an unbounded <code>LinkedBlockingQueue</code>. Therefore, a large number of submitted tasks normally remain queued instead of being rejected. This can create high memory usage and increasing latency when producers submit work faster than workers can process it.</p>
+          <pre><code class="language-java">ThreadPoolExecutor executor =
+    new ThreadPoolExecutor(
+        2,
+        2,
+        0L,
+        TimeUnit.MILLISECONDS,
+        new ArrayBlockingQueue&lt;&gt;(100),
+        new ThreadPoolExecutor.CallerRunsPolicy()
+    );</code></pre>
+          <p>With a bounded queue, once both workers and the queue are full, the configured <code>RejectedExecutionHandler</code> determines what happens. <code>CallerRunsPolicy</code> applies backpressure by making the submitting thread run the task. Other policies can abort, discard, or discard the oldest task, depending on the business requirement.</p>
+          <p>Tasks can also be rejected if the executor is shut down. The fixed pool limits concurrent execution; it does not by itself limit how many tasks callers can submit when the queue is unbounded.</p>
+          <blockquote class="border-start border-info border-3 ps-3">A fixed pool of two executes two tasks concurrently and queues the remaining three. For production, I prefer a bounded queue and an explicit rejection policy so a traffic spike creates backpressure instead of an unbounded memory backlog.</blockquote>
+        </div></div>
+      </div>
+      <div class="accordion-item" data-category="java">
+        <h2 class="accordion-header" id="threadPoolExceptionHandlingTop"><button class="accordion-button collapsed text-info" data-bs-toggle="collapse" data-bs-target="#threadPoolExceptionHandlingTopBody">How do you handle exceptions in a Java thread pool?</button></h2>
+        <div id="threadPoolExceptionHandlingTopBody" class="accordion-collapse collapse" data-bs-parent="#accordionSeniorJava"><div class="accordion-body bg-dark text-light">
+          <p>Exception handling depends on how the task is submitted. A senior answer should distinguish <code>execute()</code>, <code>submit()</code>, <code>Callable</code>, and asynchronous completion stages.</p>
+          <h5 class="text-warning">1. Runnable with execute()</h5>
+          <pre><code class="language-java">ThreadPoolExecutor executor =
+    (ThreadPoolExecutor) Executors.newFixedThreadPool(4);
+
+executor.execute(() -&gt; {
+    try {
+        processPayment();
+    } catch (Exception ex) {
+        log.error("Payment task failed", ex);
+        // Decide retry, compensation or dead-letter handling.
+    }
+});</code></pre>
+          <p>If an exception escapes a task submitted with <code>execute()</code>, it is handled by the worker thread's uncaught-exception mechanism. Configure an <code>UncaughtExceptionHandler</code> when you need centralized logging or alerting, but do not rely on it for business recovery.</p>
+          <h5 class="text-warning">2. Runnable with submit()</h5>
+          <pre><code class="language-java">Future&lt;?&gt; future = executor.submit(() -&gt; {
+    processPayment();
+});
+
+try {
+    future.get(); // Re-throws task failure as ExecutionException
+} catch (InterruptedException ex) {
+    Thread.currentThread().interrupt();
+    log.warn("Caller was interrupted", ex);
+} catch (ExecutionException ex) {
+    log.error("Task failed", ex.getCause());
+}</code></pre>
+          <p>With <code>submit()</code>, the executor captures the exception inside the <code>Future</code>. It is not automatically printed by the worker thread. If nobody calls <code>get()</code> or otherwise observes the future, the failure can appear to disappear.</p>
+          <h5 class="text-warning">3. Callable returning a result</h5>
+          <pre><code class="language-java">Future&lt;PaymentResult&gt; future =
+    executor.submit(() -&gt; paymentService.charge(request));
+
+try {
+    PaymentResult result = future.get(
+        5, TimeUnit.SECONDS);
+} catch (TimeoutException ex) {
+    future.cancel(true);
+    log.error("Payment task timed out", ex);
+} catch (ExecutionException ex) {
+    log.error("Payment task failed", ex.getCause());
+} catch (InterruptedException ex) {
+    Thread.currentThread().interrupt();
+}</code></pre>
+          <p>Handle the root cause from <code>ExecutionException.getCause()</code>, apply a timeout, and preserve the interrupt flag when catching <code>InterruptedException</code>.</p>
+          <h5 class="text-warning">4. Central UncaughtExceptionHandler</h5>
+          <pre><code class="language-java">ThreadFactory factory = runnable -&gt; {
+    Thread thread = new Thread(runnable);
+    thread.setName("payment-worker");
+    thread.setUncaughtExceptionHandler((t, ex) -&gt;
+        log.error("Uncaught failure in {}", t.getName(), ex));
+    return thread;
+};
+
+ExecutorService executor =
+    Executors.newFixedThreadPool(4, factory);</code></pre>
+          <p>This is useful for failures escaping <code>execute()</code> tasks. It is not a replacement for observing <code>Future</code> failures from <code>submit()</code>.</p>
+          <h5 class="text-warning">5. CompletableFuture</h5>
+          <pre><code class="language-java">CompletableFuture
+    .supplyAsync(() -&gt; paymentService.charge(request), executor)
+    .orTimeout(5, TimeUnit.SECONDS)
+    .exceptionally(ex -&gt; {
+        log.error("Async payment failed", ex);
+        return PaymentResult.pending();
+    })
+    .thenAccept(this::publishResult);</code></pre>
+          <p>Use <code>exceptionally</code> for a fallback, <code>handle</code> when success and failure need one continuation, and <code>whenComplete</code> for logging or metrics without changing the result. Ensure the terminal future is observed and that a fallback does not incorrectly report a payment as successful.</p>
+          <h5 class="text-warning">6. Spring @Async</h5>
+          <pre><code class="language-java">@Configuration
+@EnableAsync
+class AsyncConfig {
+    @Bean
+    Executor paymentExecutor() {
+        return Executors.newFixedThreadPool(8);
+    }
+}
+
+@Service
+class PaymentWorker {
+    @Async("paymentExecutor")
+    public CompletableFuture&lt;PaymentResult&gt; process(
+            PaymentRequest request) {
+        try {
+            return CompletableFuture.completedFuture(
+                paymentService.charge(request));
+        } catch (Exception ex) {
+            return CompletableFuture.failedFuture(ex);
+        }
+    }
+}</code></pre>
+          <p>For a <code>void</code> <code>@Async</code> method, configure <code>AsyncUncaughtExceptionHandler</code>. For <code>Future</code> or <code>CompletableFuture</code>, the caller must observe the failure. Also remember that <code>@Async</code> works through a Spring proxy; self-invocation does not activate it.</p>
+          <h5 class="text-warning">Production rules</h5>
+          <ul><li>Catch exceptions at the boundary where you can make a meaningful decision; do not catch and ignore them.</li><li>Log task ID, business ID, exception cause and correlation ID, without logging secrets.</li><li>Use bounded queues, timeouts, cancellation and graceful shutdown.</li><li>Retry only transient and idempotent operations, with backoff and a limit.</li><li>Use a dead-letter or failed state for tasks that cannot succeed after retries.</li><li>Monitor rejected tasks, active threads, queue depth, task latency and failure rate.</li></ul>
+          <h5 class="text-warning">What happens to the worker thread?</h5>
+          <p>With <code>execute()</code>, an uncaught unchecked exception can terminate the worker thread; <code>ThreadPoolExecutor</code> can create a replacement so the configured pool can continue operating. With <code>submit()</code>, the exception is captured in the returned <code>Future</code>, so the worker generally remains available for later tasks. One failed task does not automatically shut down the executor.</p>
+          <blockquote class="border-start border-info border-3 ps-3">With <code>execute()</code>, an uncaught task exception can reach the thread's handler. With <code>submit()</code>, the exception is stored in the Future and must be observed through <code>get()</code>. For CompletableFuture and Spring @Async, use explicit error stages or inspect the returned future. I always add timeouts, logging, bounded retries and a clear recovery path.</blockquote>
+        </div></div>
+      </div>
+      <div class="accordion-item" data-category="microservices">
+        <h2 class="accordion-header" id="gemfireCacheTop"><button class="accordion-button collapsed text-info" data-bs-toggle="collapse" data-bs-target="#gemfireCacheTopBody">What is GemFire cache and how does it work?</button></h2>
+        <div id="gemfireCacheTopBody" class="accordion-collapse collapse" data-bs-parent="#accordionSeniorJava"><div class="accordion-body bg-dark text-light">
+          <p>GemFire, commonly known through Tanzu GemFire and the Apache Geode project, is a distributed in-memory data platform. It stores data in named <strong>Regions</strong>, distributes entries across cache members, and provides low-latency access, replication, partitioning, event notifications, querying and optional persistence.</p>
+          <h5 class="text-warning">1. Main concepts</h5>
+          <ul><li><strong>Cache:</strong> a GemFire runtime on a member or client.</li><li><strong>Region:</strong> a distributed key-value data structure, conceptually similar to a table or map.</li><li><strong>Cache server:</strong> hosts server regions and serves client requests.</li><li><strong>Client cache:</strong> connects applications to cache servers.</li><li><strong>Locator:</strong> provides member discovery and load balancing.</li><li><strong>Partitioned region:</strong> splits data into buckets across members.</li><li><strong>Replicated region:</strong> stores a complete copy on each participating member.</li><li><strong>Listener/loader/writer:</strong> reacts to events, loads misses from a database or validates writes.</li></ul>
+          <h5 class="text-warning">2. How a read works</h5>
+          <ol><li>The application sends a key lookup to a GemFire client region or cache server.</li><li>For a partitioned region, GemFire routes the key to the member owning the corresponding bucket.</li><li>For a replicated region, the value is available locally on each member.</li><li>If the value is absent, a cache loader can retrieve it from the database and populate the region.</li><li>The result is returned without querying the database again until the entry expires or is invalidated.</li></ol>
+          <pre><code class="language-java">Region&lt;Long, Customer&gt; customers =
+    cache.getRegion("customers");
+
+Customer customer = customers.get(101L);
+
+if (customer == null) {
+    customer = customerRepository.findById(101L)
+        .orElseThrow();
+    customers.put(101L, customer);
+}</code></pre>
+          <h5 class="text-warning">3. Replicated versus partitioned regions</h5>
+          <p><strong>Replicated:</strong> every member stores the complete region. It gives very fast local reads and is suitable for small or medium reference data such as exchange rates, but every write must be distributed to the replicas.</p>
+          <p><strong>Partitioned:</strong> data is divided into buckets across members, with optional redundant copies. It is suitable for large datasets because no member needs to store the complete region. GemFire can rebalance buckets and recover redundancy after member changes.</p>
+          <pre><code class="language-java">@Bean("customerRegion")
+ClientRegionFactoryBean&lt;Long, Customer&gt; customerRegion(
+        ClientRegionFactoryBean&lt;Long, Customer&gt; region) {
+    region.setName("customers");
+    region.setShortcut(ClientRegionShortcut.PROXY);
+    return region;
+}</code></pre>
+          <p>The exact Spring configuration depends on the Spring Data for Apache Geode or Tanzu GemFire version and whether the application is a client or a cache server.</p>
+          <h5 class="text-warning">4. Write and event flow</h5>
+          <p>When an application calls <code>put</code>, GemFire stores or routes the entry according to the region type and distributes the change to replicas or interested members. Cache listeners can react to create, update and destroy events. A cache writer can validate or synchronously write through to a database; a cache loader can load a missing value.</p>
+          <pre><code class="language-java">@Component
+public class CustomerCacheListener
+        extends CacheListenerAdapter&lt;Long, Customer&gt; {
+
+    @Override
+    public void afterUpdate(EntryEvent&lt;Long, Customer&gt; event) {
+        auditService.recordChange(
+            event.getKey(), event.getNewValue());
+    }
+}</code></pre>
+          <h5 class="text-warning">5. Spring Boot usage</h5>
+          <p>With Spring Data for GemFire or Tanzu GemFire, applications can define regions and use repositories or <code>GemFireTemplate</code>. A typical flow is:</p>
+          <ol><li>Spring Boot starts a GemFire client cache.</li><li>The client connects to locators or cache servers.</li><li>Region beans are created.</li><li>The service reads from or writes to a region.</li><li>GemFire handles routing, distribution and failover according to region configuration.</li></ol>
+          <pre><code class="language-java">@Service
+public class CustomerService {
+    private final GemFireTemplate customerTemplate;
+
+    public CustomerService(GemFireTemplate customerTemplate) {
+        this.customerTemplate = customerTemplate;
+    }
+
+    public Customer find(Long id) {
+        return customerTemplate.get(id);
+    }
+
+    public void save(Customer customer) {
+        customerTemplate.put(customer.getId(), customer);
+    }
+}</code></pre>
+          <h5 class="text-warning">6. Persistence and expiration</h5>
+          <p>GemFire can persist region data to disk and configure expiration by time-to-live or idle time. Persistence is useful for recovery, but it does not eliminate the need to design backup, restore and disaster-recovery procedures.</p>
+          <h5 class="text-warning">7. GemFire compared with a simple cache</h5>
+          <ul><li>A local cache exists inside one JVM; GemFire is a distributed cluster.</li><li>Redis is commonly a separate key-value service; GemFire integrates distributed regions, event propagation, client/server topology and Java object access.</li><li>GemFire partitioning distributes data across cache members; replication provides complete copies for low-latency reads.</li><li>GemFire is not automatically the system of record. For critical business data, define whether the database or GemFire is authoritative and how failures are reconciled.</li></ul>
+          <blockquote class="border-start border-info border-3 ps-3">GemFire is a distributed in-memory data platform built around Regions. A replicated region keeps a full copy on each member for fast reads, while a partitioned region splits data into buckets across members for scale. Clients connect through locators and cache servers, and GemFire handles routing, distribution, events, expiration and optional persistence.</blockquote>
+        </div></div>
+      </div>
+      <div class="accordion-item" data-category="microservices">
+        <h2 class="accordion-header" id="redisFailureHighAvailabilityTop"><button class="accordion-button collapsed text-info" data-bs-toggle="collapse" data-bs-target="#redisFailureHighAvailabilityTopBody">What happens if Redis crashes, and how do you handle failure and high availability?</button></h2>
+        <div id="redisFailureHighAvailabilityTopBody" class="accordion-collapse collapse" data-bs-parent="#accordionSeniorJava"><div class="accordion-body bg-dark text-light">
+          <p>If Redis crashes, cache reads and writes can fail, timeout, or return unavailable responses depending on the client and deployment. The application must treat Redis as a resilience dependency, not assume that every cache operation succeeds.</p>
+          <h5 class="text-warning">1. What happens to the application?</h5>
+          <p>With a cache-aside design, a failed Redis read should fall back to the database when the data is safe to load. A failed cache write should normally not fail the business request if the database operation succeeded, but it should be logged and measured. The behavior depends on whether Redis is only a cache or also stores authoritative data such as locks, counters or sessions.</p>
+          <pre><code class="language-java">public Customer getCustomer(Long id) {
+    String key = "customer:" + id;
+
+    try {
+        Customer cached = redis.get(key, Customer.class);
+        if (cached != null) {
+            return cached;
+        }
+    } catch (RedisConnectionFailureException ex) {
+        metrics.increment("cache.redis.failure");
+        // Continue to the database.
+    }
+
+    Customer customer = repository.findById(id).orElseThrow();
+
+    try {
+        redis.set(key, customer, Duration.ofMinutes(10));
+    } catch (RedisConnectionFailureException ex) {
+        // Log and continue; database remains the source of truth.
+    }
+
+    return customer;
+}</code></pre>
+          <h5 class="text-warning">2. Prevent a Redis outage from overloading the database</h5>
+          <ul><li><strong>Timeouts:</strong> configure short connect and command timeouts so request threads do not wait indefinitely.</li><li><strong>Circuit breaker:</strong> after repeated Redis failures, stop attempting cache calls for a recovery window and fail fast to the controlled fallback path.</li><li><strong>Bounded fallback concurrency:</strong> use a semaphore or bulkhead to limit how many requests can hit the database during a cache outage.</li><li><strong>Request coalescing:</strong> for a hot key, allow one request to reload the database while other requests share the result.</li><li><strong>Local cache:</strong> retain frequently accessed, safe data in Caffeine with a bounded size and TTL.</li><li><strong>Rate limiting and load shedding:</strong> protect the database when demand exceeds capacity.</li><li><strong>Backoff:</strong> do not continuously retry Redis or immediately refresh every key.</li><li><strong>Stale data where acceptable:</strong> serve a bounded stale local value for non-critical reads.</li></ul>
+          <p>For payments, inventory or authorization data, do not serve stale data unless the business rules explicitly allow it. A cache fallback must never claim a financial operation succeeded.</p>
+          <h5 class="text-warning">3. Highly available Redis across servers or availability zones</h5>
+          <p>Use a managed Redis service or a properly operated Redis deployment with replication and automated failover. A typical design has a primary and replicas distributed across availability zones, with a service endpoint or client discovery mechanism that redirects clients after failover.</p>
+          <ul><li><strong>Replication:</strong> replicas copy data from the primary and can take over during failure.</li><li><strong>Sentinel or managed failover:</strong> detects failure and elects or promotes a replacement primary.</li><li><strong>Redis Cluster:</strong> shards keys across multiple primary nodes, with replicas for each shard. This provides horizontal capacity as well as failure handling.</li><li><strong>AZ distribution:</strong> place primary and replicas in separate failure domains.</li><li><strong>Client behavior:</strong> use topology-aware clients, retry with backoff, reconnect safely and handle MOVED/ASK redirections where applicable.</li></ul>
+          <p>High availability does not mean zero data loss. Replication is normally asynchronous, so define the acceptable recovery point objective and test failover, resharding, backups and restore procedures.</p>
+          <h5 class="text-warning">4. Cache consistency during failover</h5>
+          <p>A failover or restart can lose volatile cache entries. The application should be able to repopulate them from the source of truth. Use TTLs and cache-aside loading, and make cache population idempotent. For writes, update the database first and invalidate or refresh Redis after the database commit.</p>
+          <h5 class="text-warning">5. Cross-region caching</h5>
+          <p>For cross-region systems, I prefer region-local caches. Each region reads from a nearby Redis cluster, while the authoritative database or event stream handles global correctness. A cache miss can read from a region-local database replica or a controlled global source.</p>
+          <p>Cross-region Redis replication can reduce cold starts but introduces latency, replication lag, conflict handling and failover complexity. Do not assume active-active writes are safe for mutable counters, inventory or payment state without a clear conflict-resolution model.</p>
+          <h5 class="text-warning">Cross-region strategies</h5>
+          <ul><li><strong>Region-local cache with event invalidation:</strong> publish changes through Kafka or another durable event stream and invalidate each region's cache.</li><li><strong>Read-local, write-home:</strong> route writes for an entity to its home region and serve reads locally after propagation.</li><li><strong>Replicated cache:</strong> use provider-supported cross-region replication when eventual consistency is acceptable.</li><li><strong>Global authoritative store:</strong> keep critical state in a globally replicated database and use Redis only as a regional acceleration layer.</li><li><strong>Local cache plus Redis:</strong> use a small in-process cache in front of each regional Redis cluster to reduce hot-key pressure.</li></ul>
+          <h5 class="text-warning">6. What I would monitor and test</h5>
+          <ul><li>Cache hit/miss ratio, Redis latency, timeouts and error rate.</li><li>Memory usage, evictions, replication lag and connected clients.</li><li>Primary failover time, replica health and cluster slot coverage.</li><li>Database fallback QPS and connection-pool saturation during cache failure.</li><li>Hot keys, stampedes, stale-data age and cross-region replication lag.</li><li>Chaos tests for node, AZ, network and regional failure.</li></ul>
+          <blockquote class="border-start border-info border-3 ps-3">If Redis fails, I use short timeouts, a circuit breaker and bounded database fallback so the cache outage does not become a database outage. For high availability, I use replicated Redis nodes across availability zones with automated failover, or Redis Cluster for sharding plus replicas. For cross-region systems, I prefer region-local caches and durable invalidation events, keeping critical correctness in the authoritative database rather than relying on active-active cache writes.</blockquote>
+        </div></div>
+      </div>
+      <div class="accordion-item" data-category="spring-boot">
+        <h2 class="accordion-header" id="restTemplateVsWebClientTop"><button class="accordion-button collapsed text-info" data-bs-toggle="collapse" data-bs-target="#restTemplateVsWebClientTopBody">What is the difference between RestTemplate and WebClient?</button></h2>
+        <div id="restTemplateVsWebClientTopBody" class="accordion-collapse collapse" data-bs-parent="#accordionSeniorJava"><div class="accordion-body bg-dark text-light">
+          <p><code>RestTemplate</code> is a traditional synchronous, blocking HTTP client. <code>WebClient</code> is a fluent, reactive client that supports non-blocking I/O, asynchronous calls and streaming.</p>
+          <h5 class="text-warning">Comparison</h5>
+          <table class="table table-dark table-bordered"><thead><tr><th>Feature</th><th>RestTemplate</th><th>WebClient</th></tr></thead><tbody><tr><td>Model</td><td>Synchronous/blocking</td><td>Reactive/non-blocking</td></tr><tr><td>Return style</td><td>Direct object or ResponseEntity</td><td>Mono, Flux or blocking result if explicitly used</td></tr><tr><td>Concurrency</td><td>Usually one platform thread waits per call</td><td>Can handle many waiting calls with non-blocking I/O</td></tr><tr><td>Best fit</td><td>Simple Spring MVC applications and legacy code</td><td>WebFlux, streaming and high-concurrency I/O</td></tr><tr><td>Backpressure</td><td>No reactive backpressure</td><td>Reactive Streams backpressure support</td></tr></tbody></table>
+          <h5 class="text-warning">RestTemplate example</h5>
+          <pre><code class="language-java">@Service
+public class CustomerClient {
+    private final RestTemplate restTemplate;
+
+    public CustomerClient(RestTemplate restTemplate) {
+        this.restTemplate = restTemplate;
+    }
+
+    public Customer getCustomer(Long id) {
+        return restTemplate.getForObject(
+            "http://customer-service/customers/{id}",
+            Customer.class,
+            id);
+    }
+}</code></pre>
+          <pre><code class="language-java">@Bean
+RestTemplate restTemplate(RestTemplateBuilder builder) {
+    return builder
+        .setConnectTimeout(Duration.ofSeconds(2))
+        .setReadTimeout(Duration.ofSeconds(5))
+        .build();
+}</code></pre>
+          <p>The call blocks the current thread until the response or timeout is received. Configure connection and read timeouts; otherwise slow downstream services can consume request threads.</p>
+          <h5 class="text-warning">WebClient example</h5>
+          <pre><code class="language-java">@Service
+public class CustomerWebClient {
+    private final WebClient client;
+
+    public CustomerWebClient(WebClient.Builder builder) {
+        this.client = builder
+            .baseUrl("http://customer-service")
+            .build();
+    }
+
+    public Mono&lt;Customer&gt; getCustomer(Long id) {
+        return client.get()
+            .uri("/customers/{id}", id)
+            .retrieve()
+            .onStatus(HttpStatusCode::isError,
+                response -&gt; response.createException()
+                    .flatMap(Mono::error))
+            .bodyToMono(Customer.class)
+            .timeout(Duration.ofSeconds(5));
+    }
+}</code></pre>
+          <p>The method returns immediately with a <code>Mono</code>. The request is performed non-blockingly when subscribed. In a reactive controller, return the <code>Mono</code> directly:</p>
+          <pre><code class="language-java">@GetMapping("/{id}")
+public Mono&lt;Customer&gt; get(@PathVariable Long id) {
+    return customerWebClient.getCustomer(id);
+}</code></pre>
+          <h5 class="text-warning">Do not mix the models carelessly</h5>
+          <p>Calling <code>block()</code> on WebClient inside a reactive event-loop thread removes the non-blocking benefit and can cause performance problems. If the application is MVC and the downstream call is intentionally synchronous, a blocking client is simpler. If multiple independent reactive calls are needed, compose them with operators such as <code>zip</code> rather than blocking.</p>
+          <h5 class="text-warning">Which should you choose?</h5>
+          <ul><li>Use RestTemplate when maintaining an existing blocking Spring MVC application and the traffic/concurrency requirements fit its thread model.</li><li>Use WebClient for Spring WebFlux, non-blocking end-to-end flows, streaming, or high concurrency with many waiting I/O calls.</li><li>For a new synchronous Spring application, also evaluate Spring's fluent <code>RestClient</code>; current Spring Framework documentation positions it as the modern synchronous alternative to RestTemplate.</li><li>Whichever client you choose, configure timeouts, connection pools, error mapping, observability, bounded retries and circuit breakers where appropriate.</li></ul>
+          <blockquote class="border-start border-info border-3 ps-3">RestTemplate is synchronous and blocks the calling thread. WebClient is reactive and supports non-blocking I/O, asynchronous composition and streaming. I choose based on the application's execution model, not only on raw client speed, and I never use unbounded retries or indefinite timeouts.</blockquote>
+        </div></div>
+      </div>
+      <div class="accordion-item" data-category="spring-boot">
+        <h2 class="accordion-header" id="singletonPrototypeInjectionTop"><button class="accordion-button collapsed text-info" data-bs-toggle="collapse" data-bs-target="#singletonPrototypeInjectionTopBody">What happens when a Singleton bean injects a Prototype bean?</button></h2>
+        <div id="singletonPrototypeInjectionTopBody" class="accordion-collapse collapse" data-bs-parent="#accordionSeniorJava"><div class="accordion-body bg-dark text-light">
+          <p>A singleton bean is created once per Spring application context. A prototype bean is normally created each time the container is asked for it. However, with direct injection, the prototype is requested only while the singleton is being created.</p>
+          <pre><code class="language-java">@Component
+@Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
+public class RequestProcessor {
+}
+
+@Service
+public class OrderService {
+    private final RequestProcessor processor;
+
+    public OrderService(RequestProcessor processor) {
+        this.processor = processor;
+    }
+}</code></pre>
+          <p>In this example, Spring creates:</p>
+          <ul><li><strong>One</strong> <code>OrderService</code> singleton instance.</li><li><strong>One</strong> <code>RequestProcessor</code> prototype instance for that injection.</li></ul>
+          <p>Calling a method on <code>OrderService</code> repeatedly uses the same injected <code>RequestProcessor</code>. Direct injection does not obtain a new prototype for every method call because the singleton stores the injected reference.</p>
+          <h5 class="text-warning">Obtain a new prototype with ObjectProvider</h5>
+          <pre><code class="language-java">@Service
+public class OrderService {
+    private final ObjectProvider&lt;RequestProcessor&gt; processors;
+
+    public OrderService(
+            ObjectProvider&lt;RequestProcessor&gt; processors) {
+        this.processors = processors;
+    }
+
+    public void processOrder() {
+        RequestProcessor processor =
+            processors.getObject(); // New prototype
+        processor.process();
+    }
+}</code></pre>
+          <p><code>getObject()</code> asks the Spring container for a new prototype instance each time it is called. <code>getIfAvailable()</code> can be used when the dependency is optional.</p>
+          <h5 class="text-warning">Other solutions</h5>
+          <p><strong>JSR-330 Provider:</strong></p>
+          <pre><code class="language-java">@Autowired
+private Provider&lt;RequestProcessor&gt; provider;
+
+RequestProcessor processor = provider.get();</code></pre>
+          <p><strong><code>@Lookup</code> method injection:</strong></p>
+          <pre><code class="language-java">@Service
+public abstract class OrderService {
+    @Lookup
+    protected abstract RequestProcessor newProcessor();
+
+    public void processOrder() {
+        newProcessor().process();
+    }
+}</code></pre>
+          <p>Spring overrides the lookup method at runtime and asks the bean factory for a new prototype. Avoid calling the lookup method from the constructor because the Spring subclass/proxy is not fully initialized yet.</p>
+          <p><strong>Scoped proxy:</strong></p>
+          <pre><code class="language-java">@Component
+@Scope(
+    value = ConfigurableBeanFactory.SCOPE_PROTOTYPE,
+    proxyMode = ScopedProxyMode.TARGET_CLASS
+)
+public class RequestProcessor {
+}</code></pre>
+          <p>The singleton receives a proxy, and the proxy obtains the appropriate target according to the configured scope. For a prototype target, verify the proxy behavior and lifecycle expected by the application; <code>ObjectProvider</code> is often the clearest option.</p>
+          <h5 class="text-warning">Important lifecycle point</h5>
+          <p>Spring creates prototype objects but does not manage their complete destruction lifecycle after handing them to the caller. If they hold resources, the application must release those resources explicitly.</p>
+          <blockquote class="border-start border-info border-3 ps-3">Direct injection creates one singleton and one prototype during singleton construction. The prototype is then reused through the stored reference. To obtain a new prototype each time, inject <code>ObjectProvider&lt;PrototypeType&gt;</code>, use <code>Provider</code>, or use <code>@Lookup</code>; call the provider when a new instance is needed.</blockquote>
+        </div></div>
+      </div>
+      <div class="accordion-item" data-category="java">
+        <h2 class="accordion-header" id="interfacesSameAbstractMethodTop"><button class="accordion-button collapsed text-info" data-bs-toggle="collapse" data-bs-target="#interfacesSameAbstractMethodTopBody">Can two interfaces have the same abstract method?</button></h2>
+        <div id="interfacesSameAbstractMethodTopBody" class="accordion-collapse collapse" data-bs-parent="#accordionSeniorJava"><div class="accordion-body bg-dark text-light">
+          <p><strong>Yes.</strong> Two interfaces can declare the same compatible abstract method. A class implementing both interfaces provides one implementation, and that method satisfies both contracts.</p>
+          <pre><code class="language-java">interface Printable {
+    void print();
+}
+
+interface Exportable {
+    void print();
+}
+
+class Report implements Printable, Exportable {
+    @Override
+    public void print() {
+        System.out.println("Report printed");
+    }
+}</code></pre>
+          <p>The method can be invoked through either interface reference:</p>
+          <pre><code class="language-java">Printable printable = new Report();
+Exportable exportable = new Report();
+
+printable.print();
+exportable.print();</code></pre>
+          <p>Both calls execute <code>Report.print()</code> through runtime method dispatch.</p>
+          <h5 class="text-warning">When is it not allowed?</h5>
+          <ul><li>If the methods have incompatible return types, the class cannot implement both contracts.</li><li>If generic methods have incompatible erasures, Java reports a name-clash compilation error.</li><li>If both interfaces provide conflicting <code>default</code> implementations, the class must override the method and resolve the conflict.</li></ul>
+          <blockquote class="border-start border-info border-3 ps-3">Two interfaces can declare the same abstract method. If the signatures are compatible, one implementation in the implementing class satisfies both interfaces.</blockquote>
+        </div></div>
+      </div>
+      <div class="accordion-item" data-category="java">
+        <h2 class="accordion-header" id="twoInterfacesSameAbstractMethodTop"><button class="accordion-button collapsed text-info" data-bs-toggle="collapse" data-bs-target="#twoInterfacesSameAbstractMethodTopBody">What happens when a class implements two interfaces with the same abstract method?</button></h2>
+        <div id="twoInterfacesSameAbstractMethodTopBody" class="accordion-collapse collapse" data-bs-parent="#accordionSeniorJava"><div class="accordion-body bg-dark text-light">
+          <p>If both interfaces declare the same compatible abstract method signature, the implementation class writes one method implementation. That one method satisfies both interfaces.</p>
+          <pre><code class="language-java">interface Printable {
+    void print();
+}
+
+interface Exportable {
+    void print();
+}
+
+class Report implements Printable, Exportable {
+    @Override
+    public void print() {
+        System.out.println("Printing report");
+    }
+}</code></pre>
+          <p>There is no ambiguity because both interfaces require the same contract. Java does not require two separate implementations.</p>
+          <h5 class="text-warning">Different return types</h5>
+          <p>If the methods have incompatible return types, the class cannot implement both interfaces and compilation fails. Covariant return types can be compatible when the return types have a valid subtype relationship.</p>
+          <h5 class="text-warning">Default-method conflict</h5>
+          <p>If both interfaces provide conflicting <code>default</code> implementations, the class must override the method and choose its behavior:</p>
+          <pre><code class="language-java">interface A {
+    default void log() {
+        System.out.println("A");
+    }
+}
+
+interface B {
+    default void log() {
+        System.out.println("B");
+    }
+}
+
+class Service implements A, B {
+    @Override
+    public void log() {
+        A.super.log(); // Explicitly choose A
+    }
+}</code></pre>
+        </div></div>
+      </div>
+      <div class="accordion-item" data-category="java">
+        <h2 class="accordion-header" id="multipleInterfaceReferencesTop"><button class="accordion-button collapsed text-info" data-bs-toggle="collapse" data-bs-target="#multipleInterfaceReferencesTopBody">What happens when the implementation object is held using different interface references?</button></h2>
+        <div id="multipleInterfaceReferencesTopBody" class="accordion-collapse collapse" data-bs-parent="#accordionSeniorJava"><div class="accordion-body bg-dark text-light">
+          <p>All interface references can point to the same implementation object. The reference type controls which interface methods are visible at compile time, while the actual object controls which overridden implementation runs at runtime.</p>
+          <pre><code class="language-java">Printable printable = new Report();
+Exportable exportable = (Exportable) printable;
+
+printable.print(); // Printing report
+exportable.print(); // Printing report</code></pre>
+          <p>Both calls invoke <code>Report.print()</code> through dynamic method dispatch. The object is created only once; the references are different views of the same object.</p>
+          <pre><code class="language-java">Report report = new Report();
+
+Printable printable = report;
+Exportable exportable = report;
+
+System.out.println(printable == exportable); // true</code></pre>
+          <p>You can call only methods declared by the reference type without casting. If <code>Exportable</code> declares an additional method, it is available through <code>exportable</code> but not through <code>printable</code>. Casting is safe only when the object actually implements the target interface; otherwise Java throws <code>ClassCastException</code>.</p>
+          <blockquote class="border-start border-info border-3 ps-3">One compatible implementation method satisfies identical abstract methods from multiple interfaces. Different interface references can point to the same implementation object; the reference type determines visible methods, while runtime dispatch invokes the implementation class's overridden method.</blockquote>
+        </div></div>
+      </div>
+      <div class="accordion-item" data-category="java">
+        <h2 class="accordion-header" id="iteratorVsListIteratorTop"><button class="accordion-button collapsed text-info" data-bs-toggle="collapse" data-bs-target="#iteratorVsListIteratorTopBody">What is the difference between Iterator and ListIterator?</button></h2>
+        <div id="iteratorVsListIteratorTopBody" class="accordion-collapse collapse" data-bs-parent="#accordionSeniorJava"><div class="accordion-body bg-dark text-light">
+          <p><code>Iterator</code> is the general-purpose cursor for traversing collections. <code>ListIterator</code> is a specialized iterator available only for <code>List</code> implementations and supports bidirectional traversal and list-specific modifications.</p>
+          <h5 class="text-warning">Comparison</h5>
+          <table class="table table-dark table-bordered"><thead><tr><th>Feature</th><th>Iterator</th><th>ListIterator</th></tr></thead><tbody><tr><td>Works with</td><td>Most Collection types</td><td>List implementations only</td></tr><tr><td>Direction</td><td>Forward only</td><td>Forward and backward</td></tr><tr><td>Read method</td><td><code>next()</code></td><td><code>next()</code> and <code>previous()</code></td></tr><tr><td>Remove</td><td>Yes</td><td>Yes</td></tr><tr><td>Add elements</td><td>No</td><td>Yes, with <code>add()</code></td></tr><tr><td>Replace current element</td><td>No</td><td>Yes, with <code>set()</code></td></tr><tr><td>Index methods</td><td>No</td><td><code>nextIndex()</code> and <code>previousIndex()</code></td></tr></tbody></table>
+          <h5 class="text-warning">Iterator example</h5>
+          <pre><code class="language-java">List&lt;String&gt; names =
+    new ArrayList&lt;&gt;(List.of("Rahul", "Amit", "Raj"));
+
+Iterator&lt;String&gt; iterator = names.iterator();
+
+while (iterator.hasNext()) {
+    String name = iterator.next();
+
+    if (name.equals("Amit")) {
+        iterator.remove();
+    }
+}</code></pre>
+          <p><code>Iterator</code> is appropriate when only forward traversal or safe removal is required, and it also works with collections such as <code>Set</code> and <code>Queue</code>.</p>
+          <h5 class="text-warning">ListIterator example</h5>
+          <pre><code class="language-java">List&lt;String&gt; names =
+    new ArrayList&lt;&gt;(List.of("Rahul", "Amit", "Raj"));
+
+ListIterator&lt;String&gt; iterator =
+    names.listIterator();
+
+while (iterator.hasNext()) {
+    String name = iterator.next();
+
+    if (name.equals("Amit")) {
+        iterator.set("Amit Kumar");
+        iterator.add("Neha");
+    }
+}
+
+while (iterator.hasPrevious()) {
+    System.out.println(iterator.previous());
+}</code></pre>
+          <p><code>ListIterator</code> maintains a cursor between elements. After <code>next()</code>, <code>set()</code> replaces the element returned by that call; <code>add()</code> inserts at the cursor position.</p>
+          <h5 class="text-warning">Starting at an index</h5>
+          <pre><code class="language-java">ListIterator&lt;String&gt; iterator =
+    names.listIterator(2); // starts before index 2
+
+if (iterator.hasPrevious()) {
+    System.out.println(iterator.previous());
+}</code></pre>
+          <p>Do not use <code>ListIterator</code> with a <code>Set</code> because sets do not provide positional list traversal.</p>
+          <blockquote class="border-start border-info border-3 ps-3">Iterator supports general forward traversal and removal. ListIterator is only for lists and additionally supports backward traversal, insertion, replacement and index navigation.</blockquote>
+        </div></div>
+      </div>
+      <div class="accordion-item" data-category="java">
+        <h2 class="accordion-header" id="failSafeIteratorTop"><button class="accordion-button collapsed text-info" data-bs-toggle="collapse" data-bs-target="#failSafeIteratorTopBody">What is a Fail-Safe iterator?</button></h2>
+        <div id="failSafeIteratorTopBody" class="accordion-collapse collapse" data-bs-parent="#accordionSeniorJava"><div class="accordion-body bg-dark text-light">
+          <p><strong>Fail-Safe iterator</strong> is an informal term for an iterator that tolerates collection updates during iteration without throwing <code>ConcurrentModificationException</code>. In Java, this behavior is usually provided by snapshot iterators or weakly consistent iterators.</p>
+          <h5 class="text-warning">1. Snapshot example: CopyOnWriteArrayList</h5>
+          <pre><code class="language-java">List&lt;String&gt; names =
+    new CopyOnWriteArrayList&lt;&gt;(
+        List.of("John", "David", "Mike"));
+
+for (String name : names) {
+    System.out.println(name);
+
+    if (name.equals("David")) {
+        names.add("Alex");
+    }
+}</code></pre>
+          <p>The output is:</p>
+          <pre><code class="language-text">John
+David
+Mike</code></pre>
+          <p>No exception is thrown, but <code>Alex</code> is not visible during the current iteration because the iterator is reading a snapshot captured when iteration began. A later iteration will see <code>Alex</code>.</p>
+          <h5 class="text-warning">2. Common examples</h5>
+          <ul><li><code>CopyOnWriteArrayList</code>: snapshot iterator.</li><li><code>CopyOnWriteArraySet</code>: snapshot-style iteration.</li><li><code>ConcurrentHashMap</code>: weakly consistent iterator, not a full snapshot.</li></ul>
+          <h5 class="text-warning">3. Weakly consistent example</h5>
+          <pre><code class="language-java">ConcurrentHashMap&lt;String, Integer&gt; counts =
+    new ConcurrentHashMap&lt;&gt;();
+
+for (Map.Entry&lt;String, Integer&gt; entry
+        : counts.entrySet()) {
+    counts.put("new-key", 1);
+}</code></pre>
+          <p>A <code>ConcurrentHashMap</code> iterator does not throw <code>ConcurrentModificationException</code> because of concurrent updates. It may reflect some updates and not others; it does not create a complete copy of the map.</p>
+          <h5 class="text-warning">Fail-Fast versus “Fail-Safe”</h5>
+          <ul><li><strong>Fail-Fast:</strong> iterates over the normal collection and may detect structural changes by throwing an exception.</li><li><strong>Snapshot:</strong> iterates over a copy or immutable view from a point in time; later changes are not visible in the current iteration.</li><li><strong>Weakly consistent:</strong> permits concurrent updates and provides a useful but not necessarily fixed view of the collection.</li></ul>
+          <p>“Fail-Safe” is not an official Java collection API category. Do not assume every such iterator creates a full copy: <code>CopyOnWriteArrayList</code> uses snapshots, while <code>ConcurrentHashMap</code> uses weakly consistent iteration.</p>
+          <blockquote class="border-start border-info border-3 ps-3">Fail-Safe is an informal term for an iterator that tolerates concurrent modifications without <code>ConcurrentModificationException</code>. CopyOnWrite collections provide snapshot iteration, while ConcurrentHashMap provides weakly consistent iteration. Their visibility and memory behavior are different.</blockquote>
+        </div></div>
+      </div>
+      <div class="accordion-item" data-category="java">
+        <h2 class="accordion-header" id="failFastIteratorTop"><button class="accordion-button collapsed text-info" data-bs-toggle="collapse" data-bs-target="#failFastIteratorTopBody">What is a Fail-Fast iterator?</button></h2>
+        <div id="failFastIteratorTopBody" class="accordion-collapse collapse" data-bs-parent="#accordionSeniorJava"><div class="accordion-body bg-dark text-light">
+          <p>A Fail-Fast iterator may throw <code>ConcurrentModificationException</code> when a collection is structurally modified during iteration by anything other than the iterator's own permitted methods.</p>
+          <h5 class="text-warning">Example</h5>
+          <pre><code class="language-java">List&lt;String&gt; names =
+    new ArrayList&lt;&gt;(List.of("Rahul", "Amit", "Raj"));
+
+Iterator&lt;String&gt; iterator = names.iterator();
+
+while (iterator.hasNext()) {
+    String name = iterator.next();
+
+    if (name.equals("Amit")) {
+        names.remove(name); // Direct structural modification
+    }
+}</code></pre>
+          <p>The iterator tracks the collection's modification state. Directly removing an element changes the collection outside the iterator's control, so the iterator may throw <code>ConcurrentModificationException</code>.</p>
+          <h5 class="text-warning">Safe removal through the iterator</h5>
+          <pre><code class="language-java">Iterator&lt;String&gt; iterator = names.iterator();
+
+while (iterator.hasNext()) {
+    String name = iterator.next();
+
+    if (name.equals("Amit")) {
+        iterator.remove();
+    }
+}</code></pre>
+          <p><code>iterator.remove()</code> is allowed because the iterator updates its expected modification state along with the collection.</p>
+          <h5 class="text-warning">Other safe approaches</h5>
+          <pre><code class="language-java">names.removeIf(name -&gt; name.equals("Amit"));
+
+for (String name : new ArrayList&lt;&gt;(names)) {
+    if (name.equals("Amit")) {
+        names.remove(name);
+    }
+}</code></pre>
+          <p>Use <code>removeIf</code> for a simple predicate. Iterating over a copy is useful when the original collection must be modified separately, but it has additional memory cost.</p>
+          <h5 class="text-warning">Fail-Fast versus concurrent iterator behavior</h5>
+          <ul><li><strong>Common Fail-Fast collections:</strong> <code>ArrayList</code>, <code>LinkedList</code>, <code>HashMap</code> and <code>HashSet</code>.</li><li><strong>Weakly consistent:</strong> <code>ConcurrentHashMap</code> iterators do not throw this exception because of concurrent updates and may reflect some changes during iteration.</li><li><strong>Snapshot:</strong> <code>CopyOnWriteArrayList</code> iterates over a snapshot and does not see later writes during that iteration.</li></ul>
+          <p>“Fail-Safe” is commonly used informally; “weakly consistent” and “snapshot” are more precise terms.</p>
+          <h5 class="text-warning">Important limitation</h5>
+          <p>Fail-fast behavior is best-effort, not guaranteed by the Java specification. Never depend on <code>ConcurrentModificationException</code> for correctness or synchronization. Design access using the correct collection, synchronization or concurrent data structure.</p>
+          <blockquote class="border-start border-info border-3 ps-3">A Fail-Fast iterator detects certain structural modifications during iteration and may throw <code>ConcurrentModificationException</code>. Use <code>Iterator.remove()</code> or <code>removeIf</code> for safe removal, and remember that fail-fast detection is best-effort.</blockquote>
+        </div></div>
+      </div>
+      <div class="accordion-item" data-category="spring-boot">
+        <h2 class="accordion-header" id="jacksonSerializableRequirementTop"><button class="accordion-button collapsed text-info" data-bs-toggle="collapse" data-bs-target="#jacksonSerializableRequirementTopBody">Does Jackson require Serializable when converting JSON and DTOs?</button></h2>
+        <div id="jacksonSerializableRequirementTopBody" class="accordion-collapse collapse" data-bs-parent="#accordionSeniorJava"><div class="accordion-body bg-dark text-light">
+          <p><strong>No.</strong> Jackson does not require a DTO to implement Java's <code>Serializable</code> interface for JSON-to-object or object-to-JSON conversion. Jackson and Java native serialization are different mechanisms.</p>
+          <h5 class="text-warning">Jackson JSON conversion</h5>
+          <pre><code class="language-java">public class EmployeeDto {
+    private Long id;
+    private String name;
+
+    public EmployeeDto() { }
+
+    public Long getId() { return id; }
+    public void setId(Long id) { this.id = id; }
+
+    public String getName() { return name; }
+    public void setName(String name) { this.name = name; }
+}
+
+ObjectMapper mapper = new ObjectMapper();
+
+EmployeeDto employee = new EmployeeDto();
+employee.setId(101L);
+employee.setName("Rahul");
+
+String json = mapper.writeValueAsString(employee);
+// {"id":101,"name":"Rahul"}
+
+EmployeeDto result = mapper.readValue(
+    "{\"id\":101,\"name\":\"Rahul\"}",
+    EmployeeDto.class
+);</code></pre>
+          <p>Jackson uses reflection, getters/setters, fields, constructors, records, annotations and configured creators to map JSON properties. It does not need <code>implements Serializable</code> or <code>serialVersionUID</code>.</p>
+          <h5 class="text-warning">Spring Boot REST example</h5>
+          <pre><code class="language-java">@RestController
+@RequestMapping("/employees")
+public class EmployeeController {
+    @GetMapping("/{id}")
+    public EmployeeDto getEmployee(@PathVariable Long id) {
+        EmployeeDto dto = new EmployeeDto();
+        dto.setId(id);
+        dto.setName("Rahul");
+        return dto;
+    }
+}</code></pre>
+          <p>Spring Boot uses Jackson through an HTTP message converter, commonly <code>MappingJackson2HttpMessageConverter</code>, to write the returned DTO as JSON. The DTO still does not need to implement <code>Serializable</code>.</p>
+          <h5 class="text-warning">Jackson versus Java native serialization</h5>
+          <table class="table table-dark table-bordered"><thead><tr><th>Feature</th><th>Java serialization</th><th>Jackson</th></tr></thead><tbody><tr><td>Interface</td><td><code>Serializable</code> required</td><td>Not required</td></tr><tr><td>Format</td><td>Binary object stream</td><td>JSON text</td></tr><tr><td>Version ID</td><td><code>serialVersionUID</code> relevant</td><td>Not required</td></tr><tr><td>API</td><td><code>ObjectInputStream</code> and <code>ObjectOutputStream</code></td><td><code>ObjectMapper</code></td></tr><tr><td>Typical use</td><td>Java-specific object streams</td><td>REST APIs and messaging payloads</td></tr></tbody></table>
+          <h5 class="text-warning">Important exception</h5>
+          <p><code>Serializable</code> may still be required by a separate technology, such as an HTTP session store, distributed cache, or legacy Java object-stream integration. That requirement comes from that storage or transport mechanism, not from Jackson JSON conversion.</p>
+          <p>Also, Java's <code>transient</code> keyword and Jackson's JSON behavior are separate. Use Jackson annotations such as <code>@JsonIgnore</code> when a property must be excluded from JSON output.</p>
+          <blockquote class="border-start border-info border-3 ps-3">Jackson does not require <code>Serializable</code>. It maps JSON using reflection, accessors, constructors and configured creators. <code>Serializable</code> and <code>serialVersionUID</code> belong to Java native object serialization; they are unrelated to normal Spring Boot REST DTO conversion.</blockquote>
+        </div></div>
+      </div>
+      <div class="accordion-item" data-category="java">
+        <h2 class="accordion-header" id="transientDefaultValueTop"><button class="accordion-button collapsed text-info" data-bs-toggle="collapse" data-bs-target="#transientDefaultValueTopBody">After deserialization, does a transient field exist with no value or a default value?</button></h2>
+        <div id="transientDefaultValueTopBody" class="accordion-collapse collapse" data-bs-parent="#accordionSeniorJava"><div class="accordion-body bg-dark text-light">
+          <p>With default Java serialization, the transient field still exists in the deserialized object, but its original value is not restored. It receives its JVM default value.</p>
+          <pre><code class="language-java">public class Employee implements Serializable {
+    private static final long serialVersionUID = 1L;
+
+    private int id = 101;
+    private String name = "Rahul";
+    private transient String password = "secret";
+}</code></pre>
+          <p>After serialization and deserialization:</p>
+          <pre><code class="language-java">employee.getId();       // 101
+employee.getName();     // Rahul
+employee.getPassword(); // null</code></pre>
+          <table class="table table-dark table-bordered"><thead><tr><th>Type</th><th>Default value</th></tr></thead><tbody><tr><td><code>int</code></td><td><code>0</code></td></tr><tr><td><code>long</code></td><td><code>0L</code></td></tr><tr><td><code>boolean</code></td><td><code>false</code></td></tr><tr><td><code>double</code></td><td><code>0.0</code></td></tr><tr><td><code>String</code> or another object</td><td><code>null</code></td></tr></tbody></table>
+          <h5 class="text-warning">Restore it explicitly if required</h5>
+          <pre><code class="language-java">private void readObject(ObjectInputStream in)
+        throws IOException, ClassNotFoundException {
+    in.defaultReadObject();
+    this.password = loadPasswordFromSecureStore();
+}</code></pre>
+          <p>Use custom deserialization only when the value can be safely and correctly reconstructed. For passwords and secrets, prefer not to serialize them at all.</p>
+          <blockquote class="border-start border-info border-3 ps-3"><code>transient</code> skips the field's value during serialization. The field remains part of the object after deserialization, but default deserialization initializes it to its JVM default value unless custom <code>readObject()</code> logic sets another value.</blockquote>
+        </div></div>
+      </div>
+      <div class="accordion-item" data-category="java">
+        <h2 class="accordion-header" id="staticFinalSerializationTop"><button class="accordion-button collapsed text-info" data-bs-toggle="collapse" data-bs-target="#staticFinalSerializationTopBody">Are static and final fields serialized in Java?</button></h2>
+        <div id="staticFinalSerializationTopBody" class="accordion-collapse collapse" data-bs-parent="#accordionSeniorJava"><div class="accordion-body bg-dark text-light">
+          <p>In Java native serialization, <code>static</code> and <code>final</code> have different meanings. A field is serialized as part of object state only when it is an instance field and is not <code>transient</code>.</p>
+          <table class="table table-dark table-bordered"><thead><tr><th>Field</th><th>Serialized?</th><th>Reason</th></tr></thead><tbody><tr><td><code>static</code></td><td>No</td><td>Belongs to the class, not one object.</td></tr><tr><td>final instance field</td><td>Yes</td><td>Still belongs to the object.</td></tr><tr><td><code>static final</code></td><td>No as object data</td><td>It is still static.</td></tr><tr><td><code>transient</code> instance field</td><td>No</td><td>Explicitly excluded from default serialization.</td></tr></tbody></table>
+          <h5 class="text-warning">Example</h5>
+          <pre><code class="language-java">public class Employee implements Serializable {
+    private static final long serialVersionUID = 1L;
+
+    private int id = 101;
+    private final String name = "Rahul";
+    private static String company = "Birlasoft";
+    private transient String password = "secret";
+}</code></pre>
+          <p>With default serialization:</p>
+          <ul><li><code>id</code> is serialized.</li><li><code>name</code> is serialized even though it is <code>final</code>.</li><li><code>company</code> is not serialized because it is <code>static</code>.</li><li><code>password</code> is not serialized because it is <code>transient</code>.</li><li><code>serialVersionUID</code> is class-descriptor metadata used for compatibility, not ordinary object data.</li></ul>
+          <h5 class="text-warning">What happens after deserialization?</h5>
+          <p>The final instance field is restored as part of object reconstruction. Static fields are not restored from the stream; they retain the value currently held by the loaded class. Therefore, changing a static field before deserialization affects the deserialized object's view of that static value.</p>
+          <blockquote class="border-start border-info border-3 ps-3">Static means class-level and is not serialized as instance state. Final does not mean non-serializable: a final instance field is serialized normally. Transient fields are skipped by default serialization. <code>static final</code> fields are still static, so they are not serialized as object fields.</blockquote>
+        </div></div>
+      </div>
+      <div class="accordion-item" data-category="java">
+        <h2 class="accordion-header" id="serialVersionUidStreamMetadataTop"><button class="accordion-button collapsed text-info" data-bs-toggle="collapse" data-bs-target="#serialVersionUidStreamMetadataTopBody">If serialVersionUID is not object state, how does deserialization know which UID was used?</button></h2>
+        <div id="serialVersionUidStreamMetadataTopBody" class="accordion-collapse collapse" data-bs-parent="#accordionSeniorJava"><div class="accordion-body bg-dark text-light">
+          <p>The UID is not written as a normal property inside the object. When <code>ObjectOutputStream</code> serializes an object, it writes a class descriptor containing metadata such as the class name, the serialized fields and the class's <code>serialVersionUID</code>. The UID is therefore part of the stream metadata, not the object's field data.</p>
+          <h5 class="text-warning">Serialization flow</h5>
+          <pre><code class="language-java">public class Employee implements Serializable {
+    private static final long serialVersionUID = 1L;
+
+    private Long id;
+    private String name;
+
+    public Employee(Long id, String name) {
+        this.id = id;
+        this.name = name;
+    }
+}
+
+Employee employee = new Employee(101L, "Rahul");
+
+try (ObjectOutputStream out =
+         new ObjectOutputStream(
+             new FileOutputStream("employee.bin"))) {
+    out.writeObject(employee);
+}</code></pre>
+          <p>Conceptually, the stream contains information like:</p>
+          <pre><code class="language-text">Class descriptor:
+  class name: Employee
+  stream serialVersionUID: 1
+  serialized fields: id, name
+
+Object data:
+  id = 101
+  name = Rahul</code></pre>
+          <h5 class="text-warning">Deserialization flow</h5>
+          <pre><code class="language-java">try (ObjectInputStream in =
+         new ObjectInputStream(
+             new FileInputStream("employee.bin"))) {
+    Employee employee =
+        (Employee) in.readObject();
+}</code></pre>
+          <ol><li><code>ObjectInputStream</code> reads the class descriptor from the stream.</li><li>It loads the current local <code>Employee</code> class.</li><li>It obtains the local class's declared <code>serialVersionUID</code>.</li><li>It compares the stream UID with the local UID.</li><li>If they match, deserialization proceeds subject to the class's serialization rules.</li><li>If they differ, Java throws <code>InvalidClassException</code>.</li></ol>
+          <h5 class="text-warning">Important distinction</h5>
+          <p>The same UID is used in two different places:</p>
+          <ul><li><strong>At serialization time:</strong> the UID is stored in the stream's class descriptor.</li><li><strong>At deserialization time:</strong> the UID is read from the current class definition and compared with the stream metadata.</li></ul>
+          <p>It is similar to writing a file format version into a file header. The version is not necessarily business data in the object, but the reader needs it to decide whether the file format is compatible.</p>
+          <blockquote class="border-start border-info border-3 ps-3">The serialized stream stores <code>serialVersionUID</code> in its class-descriptor metadata. It is not serialized as a normal Employee property. During deserialization, Java compares that stream UID with the UID declared by the current Employee class. A mismatch causes <code>InvalidClassException</code>.</blockquote>
+        </div></div>
+      </div>
+      <div class="accordion-item" data-category="java">
+        <h2 class="accordion-header" id="serialVersionUidSerializedTop"><button class="accordion-button collapsed text-info" data-bs-toggle="collapse" data-bs-target="#serialVersionUidSerializedTopBody">Is serialVersionUID itself serialized?</button></h2>
+        <div id="serialVersionUidSerializedTopBody" class="accordion-collapse collapse" data-bs-parent="#accordionSeniorJava"><div class="accordion-body bg-dark text-light">
+          <p><strong>No. <code>serialVersionUID</code> is not serialized as normal object state.</strong> It is normally declared as a <code>private static final long</code>, and static fields are not part of an individual object's serialized state.</p>
+          <pre><code class="language-java">public class Employee implements Serializable {
+    private static final long serialVersionUID = 1L;
+
+    private Long id;
+    private String name;
+}</code></pre>
+          <h5 class="text-warning">What is its purpose?</h5>
+          <p>During deserialization, Java compares the <code>serialVersionUID</code> recorded with the serialized stream against the value in the current class definition. If they do not match, deserialization can fail with <code>InvalidClassException</code>.</p>
+          <pre><code class="language-text">Serialized object created with Employee serialVersionUID = 1
+Current class has serialVersionUID = 2
+
+java.io.InvalidClassException:
+local class incompatible:
+stream classdesc serialVersionUID = 1,
+local class serialVersionUID = 2</code></pre>
+          <h5 class="text-warning">Why declare it explicitly?</h5>
+          <p>If it is omitted, the compiler calculates a default serial version from class details. A harmless-looking change such as changing a method or access modifier can change that generated value and break deserialization of older data. Declaring it explicitly gives the class a deliberate compatibility version.</p>
+          <h5 class="text-warning">What happens when the class changes?</h5>
+          <ul><li>Keep the same value when the change is backward-compatible and implement compatibility handling if needed.</li><li>Change the value when old serialized data must intentionally be rejected.</li><li>Use <code>serialPersistentFields</code>, custom <code>readObject</code> or migration logic only when controlled compatibility is required.</li><li>Remember that <code>transient</code> fields are skipped, while non-static, non-transient instance fields are normally serialized.</li></ul>
+          <blockquote class="border-start border-info border-3 ps-3"><code>serialVersionUID</code> is not serialized as an object's field. It is a class version identifier used by Java serialization during deserialization to check whether the stream and current class are compatible.</blockquote>
+        </div></div>
+      </div>
+      <div class="accordion-item" data-category="spring-boot">
+        <h2 class="accordion-header" id="springPaginationMultipleFiltersTop"><button class="accordion-button collapsed text-info" data-bs-toggle="collapse" data-bs-target="#springPaginationMultipleFiltersTopBody">How do you implement pagination with multiple optional filters in Spring Boot?</button></h2>
+        <div id="springPaginationMultipleFiltersTopBody" class="accordion-collapse collapse" data-bs-parent="#accordionSeniorJava"><div class="accordion-body bg-dark text-light">
+          <p>Use a filter request object, Spring Data JPA <code>Specification</code> for dynamic predicates, and <code>Pageable</code> for pagination and sorting. Each non-null filter contributes a predicate; absent filters are ignored.</p>
+          <h5 class="text-warning">1. Filter request</h5>
+          <pre><code class="language-java">public record EmployeeFilter(
+    String name,
+    Long departmentId,
+    BigDecimal minimumSalary,
+    Boolean active
+) { }</code></pre>
+          <h5 class="text-warning">2. Repository</h5>
+          <pre><code class="language-java">public interface EmployeeRepository
+        extends JpaRepository&lt;Employee, Long&gt;,
+                JpaSpecificationExecutor&lt;Employee&gt; {
+}</code></pre>
+          <h5 class="text-warning">3. Build optional Specifications</h5>
+          <pre><code class="language-java">public final class EmployeeSpecifications {
+
+    public static Specification&lt;Employee&gt; nameContains(
+            String name) {
+        return (root, query, cb) -&gt;
+            name == null || name.isBlank()
+                ? null
+                : cb.like(
+                    cb.lower(root.get("name")),
+                    "%" + name.toLowerCase() + "%");
+    }
+
+    public static Specification&lt;Employee&gt; departmentEquals(
+            Long departmentId) {
+        return (root, query, cb) -&gt;
+            departmentId == null
+                ? null
+                : cb.equal(
+                    root.get("department").get("id"),
+                    departmentId);
+    }
+
+    public static Specification&lt;Employee&gt; salaryAtLeast(
+            BigDecimal minimumSalary) {
+        return (root, query, cb) -&gt;
+            minimumSalary == null
+                ? null
+                : cb.greaterThanOrEqualTo(
+                    root.get("salary"), minimumSalary);
+    }
+
+    public static Specification&lt;Employee&gt; activeEquals(
+            Boolean active) {
+        return (root, query, cb) -&gt;
+            active == null
+                ? null
+                : cb.equal(root.get("active"), active);
+    }
+}</code></pre>
+          <p>Returning <code>null</code> from a Spring Data Specification means that no predicate is added for that optional filter.</p>
+          <h5 class="text-warning">4. Combine filters and apply pagination</h5>
+          <pre><code class="language-java">@Service
+public class EmployeeService {
+    private final EmployeeRepository repository;
+
+    public EmployeeService(EmployeeRepository repository) {
+        this.repository = repository;
+    }
+
+    public Page&lt;Employee&gt; search(
+            EmployeeFilter filter,
+            Pageable pageable) {
+
+        Specification&lt;Employee&gt; specification =
+            Specification.where(
+                EmployeeSpecifications.nameContains(
+                    filter.name()))
+            .and(EmployeeSpecifications.departmentEquals(
+                filter.departmentId()))
+            .and(EmployeeSpecifications.salaryAtLeast(
+                filter.minimumSalary()))
+            .and(EmployeeSpecifications.activeEquals(
+                filter.active()));
+
+        return repository.findAll(specification, pageable);
+    }
+}</code></pre>
+          <h5 class="text-warning">5. Controller API</h5>
+          <pre><code class="language-java">@GetMapping("/employees")
+public Page&lt;EmployeeResponse&gt; search(
+        @RequestParam(required = false) String name,
+        @RequestParam(required = false) Long departmentId,
+        @RequestParam(required = false) BigDecimal minimumSalary,
+        @RequestParam(required = false) Boolean active,
+        @PageableDefault(
+            size = 20,
+            sort = "name",
+            direction = Sort.Direction.ASC
+        ) Pageable pageable) {
+
+    EmployeeFilter filter = new EmployeeFilter(
+        name, departmentId, minimumSalary, active);
+
+    return employeeService.search(filter, pageable)
+        .map(EmployeeResponse::from);
+}</code></pre>
+          <p>Example request:</p>
+          <pre><code class="language-http">GET /api/employees?name=rahul&amp;departmentId=10&amp;active=true&amp;page=0&amp;size=20&amp;sort=name,asc</code></pre>
+          <p>If only <code>active=true</code> is supplied, only that predicate is added. If no filters are supplied, the query returns all employees subject to pagination.</p>
+          <h5 class="text-warning">6. Return a stable page response</h5>
+          <p>For public APIs, map Spring's <code>Page</code> to a response containing content and metadata:</p>
+          <pre><code class="language-java">public record PageResponse&lt;T&gt;(
+    List&lt;T&gt; content,
+    int page,
+    int size,
+    long totalElements,
+    int totalPages,
+    boolean last
+) {
+    static &lt;T&gt; PageResponse&lt;T&gt; from(Page&lt;T&gt; page) {
+        return new PageResponse&lt;&gt;(
+            page.getContent(),
+            page.getNumber(),
+            page.getSize(),
+            page.getTotalElements(),
+            page.getTotalPages(),
+            page.isLast());
+    }
+}</code></pre>
+          <h5 class="text-warning">7. Important production safeguards</h5>
+          <ul><li>Validate <code>page &gt;= 0</code> and cap <code>size</code>, for example at 100.</li><li>Whitelist sortable properties instead of accepting arbitrary database fields.</li><li>Add indexes for common filter, join and sort columns.</li><li>Use DTO projections when the endpoint does not need full entities.</li><li>Avoid N+1 queries and fetch joins that multiply rows during count queries.</li><li>For very deep pages, prefer keyset or cursor pagination over large offsets.</li><li>Use a separate count query carefully; counts over complex joins can be expensive.</li><li>Do not build JPQL or SQL by concatenating user input.</li></ul>
+          <h5 class="text-warning">Alternative approaches</h5>
+          <p><strong>Query by Example</strong> is convenient for simple equality matching. <strong>Querydsl</strong> is useful for larger projects needing strongly typed, complex dynamic queries. Criteria API and Specifications are a strong Spring Data default for optional filters.</p>
+          <blockquote class="border-start border-info border-3 ps-3">I would accept filters in a DTO, create one Specification per optional field, combine them with <code>and()</code>, and pass a bounded <code>Pageable</code> for page, size and sort. Only supplied filters become predicates. I would add indexes, validate page size and sort fields, map entities to DTOs, and move to keyset pagination for very deep result sets.</blockquote>
+        </div></div>
+      </div>
+      <div class="accordion-item" data-category="hibernate">
+        <h2 class="accordion-header" id="hibernateCriteriaApiTop"><button class="accordion-button collapsed text-info" data-bs-toggle="collapse" data-bs-target="#hibernateCriteriaApiTopBody">All about Hibernate Criteria API in a Spring Boot application</button></h2>
+        <div id="hibernateCriteriaApiTopBody" class="accordion-collapse collapse" data-bs-parent="#accordionSeniorJava"><div class="accordion-body bg-dark text-light">
+          <p>The Criteria API is a programmatic, type-safe way to build JPA queries dynamically. It is useful when filters, joins, sorting and predicates are optional and cannot be expressed cleanly with one fixed JPQL query.</p>
+          <h5 class="text-warning">1. Main Criteria API components</h5>
+          <ul><li><strong>EntityManager:</strong> creates and executes queries.</li><li><strong>CriteriaBuilder:</strong> creates predicates, expressions, ordering and queries.</li><li><strong>CriteriaQuery:</strong> represents the query structure and result type.</li><li><strong>Root:</strong> represents the entity in the <code>FROM</code> clause.</li><li><strong>Join:</strong> represents joins to related entities.</li><li><strong>Predicate:</strong> represents a <code>WHERE</code> condition.</li><li><strong>TypedQuery:</strong> executes the built query and returns typed results.</li></ul>
+          <h5 class="text-warning">2. Entity example</h5>
+          <pre><code class="language-java">@Entity
+public class Employee {
+    @Id
+    @GeneratedValue
+    private Long id;
+
+    private String name;
+    private BigDecimal salary;
+    private boolean active;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    private Department department;
+}
+
+@Entity
+public class Department {
+    @Id
+    @GeneratedValue
+    private Long id;
+
+    private String name;
+}</code></pre>
+          <h5 class="text-warning">3. Basic Criteria query with EntityManager</h5>
+          <pre><code class="language-java">@Repository
+public class EmployeeCriteriaRepository {
+    @PersistenceContext
+    private EntityManager entityManager;
+
+    public List&lt;Employee&gt; findActiveEmployees() {
+        CriteriaBuilder cb =
+            entityManager.getCriteriaBuilder();
+
+        CriteriaQuery&lt;Employee&gt; query =
+            cb.createQuery(Employee.class);
+
+        Root&lt;Employee&gt; employee =
+            query.from(Employee.class);
+
+        query.select(employee)
+             .where(cb.isTrue(employee.get("active")))
+             .orderBy(cb.asc(employee.get("name")));
+
+        return entityManager
+            .createQuery(query)
+            .getResultList();
+    }
+}</code></pre>
+          <p>This produces a typed query without concatenating SQL strings. The string property names can be replaced with generated JPA static metamodel attributes for stronger compile-time safety.</p>
+          <h5 class="text-warning">4. Dynamic search with optional filters</h5>
+          <pre><code class="language-java">public List&lt;Employee&gt; search(
+        String name,
+        Long departmentId,
+        BigDecimal minimumSalary,
+        Boolean active) {
+
+    CriteriaBuilder cb = entityManager.getCriteriaBuilder();
+    CriteriaQuery&lt;Employee&gt; query =
+        cb.createQuery(Employee.class);
+    Root&lt;Employee&gt; employee =
+        query.from(Employee.class);
+
+    List&lt;Predicate&gt; predicates = new ArrayList&lt;&gt;();
+
+    if (name != null &amp;&amp; !name.isBlank()) {
+        predicates.add(cb.like(
+            cb.lower(employee.get("name")),
+            "%" + name.toLowerCase() + "%"));
+    }
+
+    if (departmentId != null) {
+        predicates.add(cb.equal(
+            employee.get("department").get("id"),
+            departmentId));
+    }
+
+    if (minimumSalary != null) {
+        predicates.add(cb.greaterThanOrEqualTo(
+            employee.get("salary"), minimumSalary));
+    }
+
+    if (active != null) {
+        predicates.add(cb.equal(
+            employee.get("active"), active));
+    }
+
+    query.select(employee)
+         .where(cb.and(predicates.toArray(new Predicate[0])))
+         .orderBy(cb.asc(employee.get("name")));
+
+    return entityManager.createQuery(query)
+        .getResultList();
+}</code></pre>
+          <p>Build a list of predicates and add only filters supplied by the caller. This avoids unsafe string concatenation and avoids writing many almost-identical repository methods.</p>
+          <h5 class="text-warning">5. Joins</h5>
+          <pre><code class="language-java">Join&lt;Employee, Department&gt; department =
+    employee.join("department", JoinType.INNER);
+
+predicates.add(cb.equal(
+    department.get("name"), "Engineering"));
+
+query.select(employee)
+     .where(cb.and(predicates.toArray(new Predicate[0])));</code></pre>
+          <p>Use <code>JoinType.LEFT</code> when employees without a department should remain in the result. Use <code>fetch</code> only when the use case needs to load the relationship and you understand the result cardinality.</p>
+          <h5 class="text-warning">6. Spring Data JPA Specification</h5>
+          <p>In Spring Boot, a common approach is to use Spring Data's <code>Specification</code>, which wraps Criteria API logic and composes predicates cleanly.</p>
+          <pre><code class="language-java">public interface EmployeeRepository
+        extends JpaRepository&lt;Employee, Long&gt;,
+                JpaSpecificationExecutor&lt;Employee&gt; {
+}</code></pre>
+          <pre><code class="language-java">public final class EmployeeSpecifications {
+    public static Specification&lt;Employee&gt; nameContains(
+            String name) {
+        return (root, query, cb) -&gt;
+            name == null || name.isBlank()
+                ? null
+                : cb.like(
+                    cb.lower(root.get("name")),
+                    "%" + name.toLowerCase() + "%");
+    }
+
+    public static Specification&lt;Employee&gt; salaryAtLeast(
+            BigDecimal salary) {
+        return (root, query, cb) -&gt;
+            salary == null
+                ? null
+                : cb.greaterThanOrEqualTo(
+                    root.get("salary"), salary);
+    }
+
+    public static Specification&lt;Employee&gt; inDepartment(
+            Long departmentId) {
+        return (root, query, cb) -&gt;
+            departmentId == null
+                ? null
+                : cb.equal(
+                    root.get("department").get("id"),
+                    departmentId);
+    }
+}</code></pre>
+          <pre><code class="language-java">public Page&lt;Employee&gt; search(EmployeeFilter filter,
+                              Pageable pageable) {
+    Specification&lt;Employee&gt; spec =
+        Specification.where(
+            EmployeeSpecifications.nameContains(filter.name()))
+        .and(EmployeeSpecifications.salaryAtLeast(
+            filter.minimumSalary()))
+        .and(EmployeeSpecifications.inDepartment(
+            filter.departmentId()));
+
+    return employeeRepository.findAll(spec, pageable);
+}</code></pre>
+          <p>Spring Data combines the specifications into one Criteria query and also creates a count query for pagination.</p>
+          <h5 class="text-warning">7. Pagination and sorting with EntityManager</h5>
+          <pre><code class="language-java">TypedQuery&lt;Employee&gt; typedQuery =
+    entityManager.createQuery(query);
+
+typedQuery.setFirstResult(page * size);
+typedQuery.setMaxResults(size);
+
+List&lt;Employee&gt; results = typedQuery.getResultList();</code></pre>
+          <p>Always enforce a maximum page size. For very large tables, keyset pagination can be more stable and efficient than large offsets.</p>
+          <h5 class="text-warning">8. Count query</h5>
+          <pre><code class="language-java">CriteriaQuery&lt;Long&gt; countQuery =
+    cb.createQuery(Long.class);
+Root&lt;Employee&gt; countRoot =
+    countQuery.from(Employee.class);
+
+countQuery.select(cb.count(countRoot))
+          .where(cb.isTrue(countRoot.get("active")));
+
+long total = entityManager
+    .createQuery(countQuery)
+    .getSingleResult();</code></pre>
+          <p>For a count query, avoid unnecessary fetch joins. A fetch join can create incorrect counts or duplicate rows; use <code>countDistinct</code> when a join legitimately multiplies root rows.</p>
+          <h5 class="text-warning">9. Expressions, OR conditions and null checks</h5>
+          <pre><code class="language-java">Predicate highSalary =
+    cb.greaterThan(employee.get("salary"),
+                   new BigDecimal("100000"));
+
+Predicate active =
+    cb.isTrue(employee.get("active"));
+
+Predicate missingDepartment =
+    cb.isNull(employee.get("department"));
+
+Predicate condition =
+    cb.or(cb.and(highSalary, active),
+          missingDepartment);
+
+query.where(condition);</code></pre>
+          <h5 class="text-warning">10. Criteria API versus JPQL</h5>
+          <ul><li><strong>Criteria API:</strong> best for dynamic filters, reusable predicates and programmatic query construction.</li><li><strong>JPQL:</strong> best for fixed, readable business queries.</li><li><strong>Native SQL:</strong> use when database-specific features or a verified execution plan require it.</li><li>Criteria API can be verbose, so do not use it for every simple query.</li></ul>
+          <h5 class="text-warning">Production considerations</h5>
+          <ul><li>Inspect generated SQL and run <code>EXPLAIN</code> for important queries.</li><li>Add indexes for filter, join and sort columns.</li><li>Use projections when the endpoint needs only a few columns.</li><li>Avoid N+1 queries and accidental Cartesian products.</li><li>Do not concatenate user input into expressions.</li><li>Use transactions for consistent reads and writes.</li><li>Test with production-like data volume and realistic filters.</li></ul>
+          <blockquote class="border-start border-info border-3 ps-3">The Criteria API builds JPA queries programmatically through CriteriaBuilder, CriteriaQuery, Root, Join and Predicate. In Spring Boot, I commonly expose JpaSpecificationExecutor and compose Specifications for optional filters, then use Pageable for pagination. I use JPQL for simple fixed queries and Criteria only where dynamic query construction justifies its extra verbosity.</blockquote>
+        </div></div>
+      </div>
+      <div class="accordion-item" data-category="spring-boot">
+        <h2 class="accordion-header" id="autowiredMandatoryDependencyTop"><button class="accordion-button collapsed text-info" data-bs-toggle="collapse" data-bs-target="#autowiredMandatoryDependencyTopBody">Can @Autowired bean dependencies be made mandatory during creation?</button></h2>
+        <div id="autowiredMandatoryDependencyTopBody" class="accordion-collapse collapse" data-bs-parent="#accordionSeniorJava"><div class="accordion-body bg-dark text-light">
+          <p><strong>Yes. An <code>@Autowired</code> dependency is mandatory by default.</strong> If Spring cannot find exactly one suitable bean, application context creation fails instead of creating the bean with a missing dependency.</p>
+          <pre><code class="language-java">@Service
+public class OrderService {
+    private final PaymentClient paymentClient;
+
+    @Autowired
+    public OrderService(PaymentClient paymentClient) {
+        this.paymentClient = paymentClient;
+    }
+}</code></pre>
+          <p>With one constructor, modern Spring does not require the <code>@Autowired</code> annotation:</p>
+          <pre><code class="language-java">@Service
+public class OrderService {
+    private final PaymentClient paymentClient;
+
+    public OrderService(PaymentClient paymentClient) {
+        this.paymentClient = paymentClient;
+    }
+}</code></pre>
+          <p>Startup fails if <code>PaymentClient</code> is missing. It also fails if multiple beans match and Spring cannot choose one.</p>
+          <h5 class="text-warning">Setter or field injection</h5>
+          <pre><code class="language-java">@Autowired(required = true)
+public void setPaymentClient(PaymentClient paymentClient) {
+    this.paymentClient = paymentClient;
+}</code></pre>
+          <p><code>required = true</code> is the default. For multiple candidates, use <code>@Qualifier</code> or <code>@Primary</code>:</p>
+          <pre><code class="language-java">public OrderService(
+    @Qualifier("primaryPaymentClient") PaymentClient paymentClient) {
+    this.paymentClient = paymentClient;
+}</code></pre>
+          <h5 class="text-warning">Making a dependency optional</h5>
+          <pre><code class="language-java">@Autowired(required = false)
+public void setAuditClient(AuditClient auditClient) {
+    this.auditClient = auditClient;
+}</code></pre>
+          <p>Other explicit optional forms include <code>Optional&lt;AuditClient&gt;</code>, <code>ObjectProvider&lt;AuditClient&gt;</code> or <code>@Nullable</code>. Use these only when the application has a valid behavior without the dependency.</p>
+          <h5 class="text-warning">Recommended approach</h5>
+          <p>Use constructor injection for mandatory dependencies. It makes the dependency visible, supports <code>final</code> fields, prevents partially initialized objects, and makes unit testing easier. Use setter injection for genuinely optional or reconfigurable dependencies, not to hide a required bean.</p>
+          <blockquote class="border-start border-info border-3 ps-3"><code>@Autowired</code> is mandatory by default. If the required bean is missing or ambiguous, Spring fails during application-context creation. I prefer a single constructor for mandatory dependencies and use <code>required = false</code>, <code>Optional</code> or <code>ObjectProvider</code> only when the dependency is intentionally optional.</blockquote>
+        </div></div>
+      </div>
+      <div class="accordion-item" data-category="hibernate">
+        <h2 class="accordion-header" id="orphanRemovalTop"><button class="accordion-button collapsed text-info" data-bs-toggle="collapse" data-bs-target="#orphanRemovalTopBody">What does orphanRemoval = true mean in JPA?</button></h2>
+        <div id="orphanRemovalTopBody" class="accordion-collapse collapse" data-bs-parent="#accordionSeniorJava"><div class="accordion-body bg-dark text-light">
+          <p><code>orphanRemoval = true</code> tells JPA to delete a child entity when it is removed from the parent's managed relationship collection or its parent reference is cleared.</p>
+          <h5 class="text-warning">Example</h5>
+          <pre><code class="language-java">@Entity
+public class Order {
+    @Id
+    @GeneratedValue
+    private Long id;
+
+    @OneToMany(
+        mappedBy = "order",
+        cascade = CascadeType.ALL,
+        orphanRemoval = true
+    )
+    private List&lt;OrderItem&gt; items = new ArrayList&lt;&gt;();
+
+    public void removeItem(OrderItem item) {
+        items.remove(item);
+        item.setOrder(null);
+    }
+}
+
+@Entity
+public class OrderItem {
+    @Id
+    @GeneratedValue
+    private Long id;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "order_id")
+    private Order order;
+}</code></pre>
+          <p>Inside a transaction, removing an item from a managed order can generate a SQL <code>DELETE</code> for that item when the persistence context is flushed.</p>
+          <pre><code class="language-java">@Transactional
+public void removeItem(Long orderId, Long itemId) {
+    Order order = orderRepository.findById(orderId).orElseThrow();
+    OrderItem item = order.getItems().stream()
+        .filter(i -&gt; i.getId().equals(itemId))
+        .findFirst()
+        .orElseThrow();
+
+    order.removeItem(item);
+    // orphanRemoval schedules DELETE for the child.
+}</code></pre>
+          <h5 class="text-warning">orphanRemoval vs CascadeType.REMOVE</h5>
+          <ul><li><strong><code>orphanRemoval = true</code>:</strong> deletes a child when it is removed from the parent's relationship.</li><li><strong><code>CascadeType.REMOVE</code>:</strong> propagates removal when the parent itself is deleted.</li><li>They are often used together for a composition relationship, but they solve different events.</li></ul>
+          <pre><code class="language-java">@OneToMany(
+    cascade = CascadeType.ALL,
+    orphanRemoval = true
+)
+private List&lt;OrderItem&gt; items;</code></pre>
+          <p><code>CascadeType.ALL</code> includes remove, so in this example deleting the order also cascades removal to its items, while <code>orphanRemoval</code> handles removing an item from the collection.</p>
+          <h5 class="text-warning">Important considerations</h5>
+          <ul><li>Use it when the child belongs exclusively to the parent, such as order items belonging to one order.</li><li>Do not use it when the child is shared by multiple parents or should survive relationship removal.</li><li>Keep both sides of a bidirectional relationship synchronized with helper methods.</li><li>Make sure the parent is managed and the operation occurs within a transaction.</li><li>Removing many children can issue many deletes; use batching and verify the generated SQL for large collections.</li><li><code>orphanRemoval</code> is not a database foreign-key cascade; it is ORM lifecycle behavior. Database cascades need separate schema configuration.</li></ul>
+          <blockquote class="border-start border-info border-3 ps-3"><code>orphanRemoval = true</code> means a child removed from a managed parent's relationship is deleted from the database. <code>CascadeType.REMOVE</code> applies when the parent itself is deleted. I use orphan removal only for privately owned child entities and keep both sides of the relationship synchronized.</blockquote>
+        </div></div>
+      </div>
+      <div class="accordion-item" data-category="hibernate">
+        <h2 class="accordion-header" id="sessionCloseFirstLevelCacheTop"><button class="accordion-button collapsed text-info" data-bs-toggle="collapse" data-bs-target="#sessionCloseFirstLevelCacheTopBody">When you call session.close(), is the first-level cache also closed?</button></h2>
+        <div id="sessionCloseFirstLevelCacheTopBody" class="accordion-collapse collapse" data-bs-parent="#accordionSeniorJava"><div class="accordion-body bg-dark text-light">
+          <p><strong>Yes.</strong> Hibernate's first-level cache belongs to the <code>Session</code>, or to the JPA persistence context represented by the <code>EntityManager</code>. When the session is closed, its persistence context is discarded and managed entities become detached.</p>
+          <pre><code class="language-java">Session session = sessionFactory.openSession();
+Transaction tx = session.beginTransaction();
+
+Employee employee = session.find(Employee.class, 101L);
+Employee sameEmployee = session.find(Employee.class, 101L);
+
+System.out.println(employee == sameEmployee); // true:
+                                             // first-level cache hit
+
+tx.commit();
+session.close();
+
+// employee is now detached</code></pre>
+          <p>During the same session, the second <code>find</code> normally returns the already-managed instance without another SQL query. After <code>close()</code>, Hibernate no longer tracks that object for dirty checking or lazy-loading through that session.</p>
+          <h5 class="text-warning">What happens after close?</h5>
+          <ul><li>Managed entities become detached.</li><li>Dirty checking no longer tracks later changes.</li><li>Accessing an uninitialized lazy association can throw <code>LazyInitializationException</code>.</li><li>Calling <code>update</code> or <code>merge</code> in a new session may reattach or copy the entity, depending on the operation.</li></ul>
+          <h5 class="text-warning">Transaction and flush distinction</h5>
+          <p><code>session.close()</code> does not mean that database changes are committed. Commit the transaction first. In normal transaction-managed code, Hibernate flushes pending changes before commit. If a transaction is rolled back, those database changes are not committed. Do not rely on closing a session as a substitute for an explicit transaction boundary.</p>
+          <pre><code class="language-java">Transaction tx = session.beginTransaction();
+try {
+    employee.setSalary(new BigDecimal("90000"));
+    tx.commit();       // flush and commit the transaction
+} catch (RuntimeException ex) {
+    if (tx.isActive()) {
+        tx.rollback();
+    }
+    throw ex;
+} finally {
+    session.close();   // discard the first-level cache
+}</code></pre>
+          <h5 class="text-warning">What about the second-level cache?</h5>
+          <p>The second-level cache is associated with the <code>SessionFactory</code> or <code>EntityManagerFactory</code>, not one session. Closing a session clears its first-level cache but does not normally clear the second-level cache. The second-level cache is shared across sessions and has its own eviction and invalidation rules.</p>
+          <blockquote class="border-start border-info border-3 ps-3">Closing a Hibernate session closes its persistence context, so the first-level cache is discarded and managed entities become detached. It does not automatically clear the SessionFactory-level second-level cache. Also, session close is not a transaction commit; commit or roll back the transaction explicitly.</blockquote>
+        </div></div>
+      </div>
+      <div class="accordion-item" data-category="hibernate">
+        <h2 class="accordion-header" id="hibernateComponentsTop"><button class="accordion-button collapsed text-info" data-bs-toggle="collapse" data-bs-target="#hibernateComponentsTopBody">What are the main Hibernate components?</button></h2>
+        <div id="hibernateComponentsTopBody" class="accordion-collapse collapse" data-bs-parent="#accordionSeniorJava"><div class="accordion-body bg-dark text-light">
+          <p>Hibernate is an ORM framework that maps Java objects to relational database tables. Its main components manage configuration, database connectivity, persistence context, transactions, queries, mappings and caching.</p>
+          <h5 class="text-warning">1. Entity</h5>
+          <p>An entity is a Java class mapped to a database table. It normally has <code>@Entity</code>, an identifier and a no-argument constructor.</p>
+          <pre><code class="language-java">@Entity
+@Table(name = "employees")
+public class Employee {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    private String name;
+    private BigDecimal salary;
+
+    protected Employee() { }
+
+    public Employee(String name, BigDecimal salary) {
+        this.name = name;
+        this.salary = salary;
+    }
+}</code></pre>
+          <h5 class="text-warning">2. Configuration and properties</h5>
+          <p>Configuration defines the database connection, dialect, SQL behavior, mappings, batching and other Hibernate settings. In Spring Boot, most of this is configured through <code>application.yml</code> and auto-configuration.</p>
+          <pre><code class="language-yaml">spring:
+  datasource:
+    url: jdbc:mysql://localhost:3306/company
+    username: app
+    password: secret
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: true
+        jdbc:
+          batch_size: 50</code></pre>
+          <p>In production, prefer migrations such as Flyway or Liquibase and use <code>ddl-auto: validate</code> or an appropriate controlled setting.</p>
+          <h5 class="text-warning">3. SessionFactory</h5>
+          <p><code>SessionFactory</code> is an expensive, thread-safe object created once for a database and application. It holds mapping metadata and creates Hibernate sessions. In Spring Boot, it is commonly managed as an <code>EntityManagerFactory</code> through JPA.</p>
+          <h5 class="text-warning">4. Session</h5>
+          <p>A Hibernate <code>Session</code> represents a unit of work and acts as the first-level cache and persistence context. It tracks entity state, performs dirty checking and manages SQL execution. A session is not thread-safe and should not be shared between requests or threads.</p>
+          <h5 class="text-warning">5. Transaction</h5>
+          <p>A transaction groups database operations atomically. In Spring applications, use <code>@Transactional</code> so transaction boundaries are managed consistently.</p>
+          <pre><code class="language-java">@Service
+public class EmployeeService {
+    private final EmployeeRepository repository;
+
+    public EmployeeService(EmployeeRepository repository) {
+        this.repository = repository;
+    }
+
+    @Transactional
+    public void giveRaise(Long id, BigDecimal amount) {
+        Employee employee = repository.findById(id)
+            .orElseThrow();
+
+        employee.setSalary(employee.getSalary().add(amount));
+        // Dirty checking generates UPDATE at commit.
+    }
+}</code></pre>
+          <h5 class="text-warning">6. Persistence context and entity states</h5>
+          <ul><li><strong>Transient:</strong> a new object not associated with a session.</li><li><strong>Managed/persistent:</strong> tracked by the persistence context; changes are detected by dirty checking.</li><li><strong>Detached:</strong> previously managed but no longer attached to the session.</li><li><strong>Removed:</strong> scheduled for deletion.</li></ul>
+          <p><code>persist</code>, <code>merge</code>, <code>remove</code> and <code>find</code> change or inspect these states. Be careful with <code>merge</code>: it returns a managed copy; the object passed to it may remain detached.</p>
+          <h5 class="text-warning">7. Query components</h5>
+          <p>Hibernate supports JPQL/HQL, native SQL and the Criteria API.</p>
+          <pre><code class="language-java">public interface EmployeeRepository
+        extends JpaRepository&lt;Employee, Long&gt; {
+
+    @Query("""
+        select e from Employee e
+        where e.salary &gt; :minimum
+        order by e.salary desc
+    """)
+    List&lt;Employee&gt; findHighEarners(
+        @Param("minimum") BigDecimal minimum);
+}</code></pre>
+          <ul><li><strong>JPQL/HQL:</strong> queries entities and fields, not table names.</li><li><strong>Native SQL:</strong> database-specific SQL when required.</li><li><strong>Criteria API:</strong> programmatic dynamic queries.</li></ul>
+          <h5 class="text-warning">8. Dialect and JDBC connection</h5>
+          <p>The dialect tells Hibernate how to generate SQL for a database such as MySQL, PostgreSQL or Oracle. Hibernate obtains JDBC connections through the configured datasource, commonly HikariCP in Spring Boot. Connection pools must be sized according to database capacity.</p>
+          <h5 class="text-warning">9. Caching</h5>
+          <ul><li><strong>First-level cache:</strong> always enabled inside a session or persistence context.</li><li><strong>Second-level cache:</strong> optional and shared across sessions, using a provider such as Caffeine or another supported cache.</li><li><strong>Query cache:</strong> optional query-result cache; use carefully because invalidation and consistency add complexity.</li></ul>
+          <p>Do not assume the Hibernate second-level cache replaces Redis or a deliberately designed application cache.</p>
+          <h5 class="text-warning">10. How the components work together</h5>
+          <ol><li>Spring creates the datasource and Hibernate session factory.</li><li>A request enters a service method marked <code>@Transactional</code>.</li><li>Spring opens or joins a persistence context and transaction.</li><li>The repository uses the EntityManager/Hibernate session to load or persist entities.</li><li>Hibernate checks the first-level cache and generates SQL when needed.</li><li>Dirty checking detects changes and flushes SQL before commit.</li><li>The transaction commits and the persistence context is closed.</li></ol>
+          <blockquote class="border-start border-info border-3 ps-3">The main Hibernate components are entities and mappings, SessionFactory, Session or persistence context, transactions, query APIs, dialect/JDBC integration and optional caches. In Spring Boot, Spring manages most of the lifecycle, while <code>@Transactional</code> defines the unit of work and Hibernate performs dirty checking and SQL generation.</blockquote>
+        </div></div>
+      </div>
+      <div class="accordion-item" data-category="spring-boot">
+        <h2 class="accordion-header" id="mandatorySetterDependencyTop"><button class="accordion-button collapsed text-info" data-bs-toggle="collapse" data-bs-target="#mandatorySetterDependencyTopBody">Can setter dependency injection be made mandatory?</button></h2>
+        <div id="mandatorySetterDependencyTopBody" class="accordion-collapse collapse" data-bs-parent="#accordionSeniorJava"><div class="accordion-body bg-dark text-light">
+          <p>Yes. Setter injection can be made mandatory with <code>@Autowired</code>. Its <code>required</code> attribute defaults to <code>true</code>, so Spring fails application startup if no matching bean is available.</p>
+          <pre><code class="language-java">@Service
+public class OrderService {
+    private PaymentClient paymentClient;
+
+    @Autowired(required = true)
+    public void setPaymentClient(PaymentClient paymentClient) {
+        this.paymentClient = paymentClient;
+    }
+}</code></pre>
+          <p>If <code>required = false</code> is used, Spring can create the bean without injecting the dependency:</p>
+          <pre><code class="language-java">@Autowired(required = false)
+public void setPaymentClient(PaymentClient paymentClient) {
+    this.paymentClient = paymentClient;
+}</code></pre>
+          <p>That makes the dependency optional, so the application must safely handle <code>null</code> or provide another default. If multiple beans match, use <code>@Qualifier</code> or <code>@Primary</code>.</p>
+          <h5 class="text-warning">Preferred approach for mandatory dependencies</h5>
+          <p>For a dependency that is required for the class to work, constructor injection is usually preferred because the object cannot be created in an invalid state:</p>
+          <pre><code class="language-java">@Service
+public class OrderService {
+    private final PaymentClient paymentClient;
+
+    public OrderService(PaymentClient paymentClient) {
+        this.paymentClient = paymentClient;
+    }
+}</code></pre>
+          <p>With one constructor, modern Spring can inject it without <code>@Autowired</code>. Constructor injection also supports <code>final</code> fields, makes dependencies visible, and is easier to unit test.</p>
+          <p><code>@Required</code> historically marked setter properties as required, but it is deprecated in modern Spring. Prefer constructor injection for required dependencies, or <code>@Autowired(required = true)</code> when setter injection is specifically needed.</p>
+          <blockquote class="border-start border-info border-3 ps-3">Setter injection can be mandatory with <code>@Autowired(required = true)</code>, which is the default. However, for a dependency that must always exist, I prefer constructor injection because Spring cannot create the object until that dependency is supplied.</blockquote>
+        </div></div>
+      </div>
       <div class="accordion-item" data-category="microservices">
         <h2 class="accordion-header" id="jwtSigningKeySizeTop"><button class="accordion-button collapsed text-info" data-bs-toggle="collapse" data-bs-target="#jwtSigningKeySizeTopBody">What signing-key size should we use for JWTs: 32-bit or 64-bit?</button></h2>
         <div id="jwtSigningKeySizeTopBody" class="accordion-collapse collapse" data-bs-parent="#accordionSeniorJava"><div class="accordion-body bg-dark text-light">
